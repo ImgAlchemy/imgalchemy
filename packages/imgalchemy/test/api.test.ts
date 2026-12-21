@@ -14,6 +14,7 @@ import {
   colorAt,
   convert,
   decode,
+  displayP3,
   encode,
   expectGradient,
   fixture,
@@ -126,6 +127,30 @@ describe('convert', () => {
     // Mirrored: the bottom, green, goes on top; the right goes to the left.
     expect(await corner(withProperty(file, 'imir', 0))).toEqual([64, 48, false, true]);
     expect(await corner(withProperty(file, 'imir', 1))).toEqual([64, 48, true, false]);
+  });
+
+  it('brings Display P3 to sRGB, the same way everywhere', async () => {
+    const [width, height] = [16, 16];
+    const color = [200, 100, 60, 255];
+    const data = new Uint8Array(Array.from({ length: width * height }, () => color).flat());
+    const icc = displayP3();
+    const jpg = new Uint8Array(
+      await (await encode({ data, width, height }, 'jpg', { quality: 100 })).arrayBuffer(),
+    );
+    const segment = [0xff, 0xe2, (icc.length + 16) >> 8, (icc.length + 16) & 255];
+    const name = [...new TextEncoder().encode('ICC_PROFILE\0'), 1, 1];
+    const photo = new Blob([
+      jpg.slice(0, 2),
+      new Uint8Array([...segment, ...name]),
+      icc,
+      jpg.slice(2),
+    ]);
+    const { pixels } = await decode(photo);
+    // Computed from the primaries of both spaces.
+    const expected = [215, 93, 47, 255];
+    colorAt(pixels, 0.5, 0.5).forEach((value, i) =>
+      expect(Math.abs(value - (expected[i] ?? 0)), `${i}: ${value}`).toBeLessThanOrEqual(3),
+    );
   });
 
   it('fits in a size, or says that it cannot', async () => {

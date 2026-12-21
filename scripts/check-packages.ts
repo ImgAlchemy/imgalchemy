@@ -8,11 +8,12 @@ let failed = false;
 
 for (const { name, tarball } of await packAll()) {
   console.log(`\n=== ${name}`);
-  const checks = [
-    ['publint', '--strict', tarball],
+  const checks = [['publint', '--strict', tarball]];
+  // A page without a bundler has no types to read.
+  if (name !== '@imgalchemy/cdn') {
     // `/wasm/*` are files, not modules. ES modules only: CommonJS isn't looked at.
-    ['attw', tarball, '--profile', 'esm-only', '--exclude-entrypoints', './wasm/*'],
-  ];
+    checks.push(['attw', tarball, '--profile', 'esm-only', '--exclude-entrypoints', './wasm/*']);
+  }
   for (const args of checks) {
     const { status } = spawnSync('pnpm', ['exec', ...args], {
       cwd: fileURLToPath(ROOT),

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>ImgAlchemy without a bundler</title>
+  </head>
+  <body>
+    <h1>ImgAlchemy without a bundler</h1>
+    <p>
+      <label>Images <input id="files" type="file" multiple /></label>
+      <label>
+        to
+        <select id="to">
+          <option>webp</option>
+          <option>avif</option>
+          <option>jpg</option>
+          <option>png</option>
+        </select>
+      </label>
+    </p>
+    <ul id="results"></ul>
+    <script type="module">
+      import {
+        convert,
+        isImgAlchemyError,
+        outputName,
+      } from 'https://cdn.jsdelivr.net/npm/@imgalchemy/cdn@0.1.0/dist/index.js';
+
+      const files = document.querySelector('#files');
+      const to = document.querySelector('#to');
+      const results = document.querySelector('#results');
+
+      async function add(file) {
+        const item = results.appendChild(document.createElement('li'));
+        item.textContent = `${file.name}: converting…`;
+        try {
+          const options = { resize: { width: 1200 } };
+          const { blob, format, width, height } = await convert(file, to.value, options);
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = outputName(file.name, format);
+          link.textContent = link.download;
+          item.replaceChildren(link, ` ${width}×${height}, ${blob.size} bytes`);
+        } catch (error) {
+          item.textContent = `${file.name}: ${isImgAlchemyError(error) ? error.code : error}`;
+        }
+      }
+
+      files.addEventListener('change', () => {
+        results.replaceChildren();
+        for (const file of files.files) add(file);
+      });
+    </script>
+  </body>
+</html>

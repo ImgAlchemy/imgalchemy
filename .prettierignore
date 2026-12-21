@@ -4,3 +4,5 @@ coverage/
 CHANGELOG.md
 .size/
 examples/.tarballs/
+examples/*/.next/
+examples/*/next-env.d.ts

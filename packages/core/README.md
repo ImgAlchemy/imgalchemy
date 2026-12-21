@@ -1,7 +1,7 @@
 # @imgalchemy/core
 
 The engine of [imgalchemy](https://github.com/ImgAlchemy/imgalchemy#readme): converts images in the
-browser, in Web Workers. Everything but HEIC and PDF input, which are the plugins
+browser, in Web Workers, and in Node.js, in worker threads. Everything but HEIC and PDF input, which are the plugins
 [`@imgalchemy/heic`](https://www.npmjs.com/package/@imgalchemy/heic) and
 [`@imgalchemy/pdf`](https://www.npmjs.com/package/@imgalchemy/pdf).
 

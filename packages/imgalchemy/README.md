@@ -1,6 +1,6 @@
 # imgalchemy
 
-Convert images in the browser with one function. No server, no upload.
+Convert images with one function, in the browser and in Node.js. No server, no upload.
 
 ```bash
 npm install imgalchemy
@@ -14,7 +14,8 @@ const { blob } = await convert(file, 'webp', { quality: 80 });
 
 - **Reads** JPEG, PNG, WebP, AVIF, GIF, JPEG XL, HEIC, SVG, BMP, ICO, TIFF, PSD, camera RAW, PDF
 - **Writes** JPEG, PNG, WebP, AVIF, GIF, BMP, ICO, PDF
-- Works in Web Workers. About 7 kB on your page; codecs are downloaded when a file needs them.
+- Works in Web Workers. About 8 kB on your page; codecs are downloaded when a file needs them.
+- Works in Node.js, in worker threads, without any native module (all of it but SVG input).
 
 With Vite, add the plugin to `vite.config.ts`:
 

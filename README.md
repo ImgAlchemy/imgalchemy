@@ -8,7 +8,7 @@ Convert images with one function, in the browser and in Node.js. No server, no u
 - Keeps animations between GIF, WebP and PNG
 - Removes metadata, the GPS position included, unless you ask to keep it
 - Works in Web Workers: the page stays responsive
-- About 7 kB on your page. Each codec is downloaded the first time a file needs it.
+- About 8 kB on your page. Each codec is downloaded the first time a file needs it.
 
 ```bash
 npm install imgalchemy
@@ -158,7 +158,7 @@ try {
 | --------------------- | -------------------------------------------------------------- |
 | `CORRUPT_FILE`        | The file is damaged                                            |
 | `UNSUPPORTED_PAIR`    | Unknown file, or no way between these formats                  |
-| `TOO_MANY_PIXELS`     | The image is too large for a browser                           |
+| `TOO_MANY_PIXELS`     | The image is too large, in all or for the output format        |
 | `ANIMATION_TOO_LARGE` | Too many frames for their size                                 |
 | `NO_COMPOSITE`        | PSD saved without its flattened image                          |
 | `COLOR_MODE`          | PSD in a color mode that isn't read (Lab, duotone…)            |

@@ -277,6 +277,14 @@ describe('errors', () => {
     );
   });
 
+  it('says when a side is too long for the format', async () => {
+    const wide = { data: new Uint8Array(17_000 * 4), width: 17_000, height: 1 };
+    expect(await code(encode(wide, 'webp'))).toBe('TOO_MANY_PIXELS');
+    expect(
+      (await convert(await encode(wide, 'png'), 'webp', { resize: { width: 900 } })).width,
+    ).toBe(900);
+  });
+
   it('is an AbortError when cancelled, and the next conversion works', async () => {
     const converter = make({ workers: 1 });
     const file = await encode(gradient(1500, 1200), 'png');

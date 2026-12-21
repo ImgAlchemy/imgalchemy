@@ -19,6 +19,7 @@ import {
   encodePng,
   encodeWebp,
 } from './jsquash.ts';
+import { checkSides } from './limits.ts';
 import { decodeTiff } from './tiff.ts';
 
 /**
@@ -182,6 +183,7 @@ export async function encode(
   engine: 'native' | 'wasm',
   options: EngineOptions,
 ): Promise<ArrayBuffer> {
+  checkSides(to, img.width, img.height);
   switch (to) {
     case 'jpg': {
       flattenAlpha(img, options.background);

@@ -57,8 +57,20 @@ jobs:
       - name: Unit tests, and tests in Node.js
         run: pnpm test:unit && pnpm test:node
 
+      - name: Browsers of an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      # The download sometimes stalls: started again rather than waited for.
       - name: Install the browsers
-        run: pnpm exec playwright install --with-deps chromium firefox
+        run: |
+          for attempt in 1 2 3; do
+            timeout --kill-after=10 150 pnpm exec playwright install --with-deps chromium firefox && exit 0
+            echo "Attempt $attempt failed."
+          done
+          exit 1
 
       - name: Browser tests
         run: pnpm test:browser

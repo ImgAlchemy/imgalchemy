@@ -9,16 +9,16 @@
     "./tsdown": "./tsdown.ts"
   },
   "dependencies": {
-    "@eslint/js": "9.39.5",
-    "eslint-config-prettier": "10.1.9",
-    "globals": "17.14.0",
-    "typescript-eslint": "8.74.0"
+    "@eslint/js": "10.0.1",
+    "eslint-config-prettier": "10.2.0",
+    "globals": "17.15.0",
+    "typescript-eslint": "8.76.0"
   },
   "devDependencies": {
-    "tsdown": "0.23.8"
+    "tsdown": "0.23.10"
   },
   "peerDependencies": {
-    "eslint": "^9.39.0",
+    "eslint": "^10.0.0",
     "typescript": "^6.0.0"
   }
 }

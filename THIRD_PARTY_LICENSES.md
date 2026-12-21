@@ -28,7 +28,7 @@ Written into the files of the package:
 | Package                                              | Version       | License      | Used for                        |
 | ---------------------------------------------------- | ------------- | ------------ | ------------------------------- |
 | [utif2](https://github.com/photopea/UTIF.js)         | 4.1.0         | MIT          | TIFF input                      |
-| [ag-psd](https://github.com/Agamnentzar/ag-psd)      | 34.2.6        | MIT          | PSD input                       |
+| [ag-psd](https://github.com/Agamnentzar/ag-psd)      | 34.2.8        | MIT          | PSD input                       |
 | [gifenc](https://github.com/mattdesl/gifenc)         | 1.0.3         | MIT          | GIF output                      |
 | [pako](https://github.com/nodeca/pako)               | 1.0.11, 2.1.0 | MIT and Zlib | Compressed data in TIFF and PSD |
 | [base64-js](https://github.com/beatgammit/base64-js) | 1.5.1         | MIT          | Used by ag-psd                  |
@@ -39,7 +39,7 @@ RAW previews, BMP, ICO and PDF output, animations and metadata are ImgAlchemy's 
 
 | Package                                                        | Version | License      | Used for   | Contains                     |
 | -------------------------------------------------------------- | ------- | ------------ | ---------- | ---------------------------- |
-| [libheif-js](https://github.com/catdad-experiments/libheif-js) | 1.23.5  | **LGPL-3.0** | HEIC input | libheif, libde265 (LGPL-3.0) |
+| [libheif-js](https://github.com/catdad-experiments/libheif-js) | 1.23.7  | **LGPL-3.0** | HEIC input | libheif, libde265 (LGPL-3.0) |
 
 It is a dependency, used unmodified, in a file of its own that is loaded with the first HEIC
 image: it can be replaced by another build of the same library. Sources:

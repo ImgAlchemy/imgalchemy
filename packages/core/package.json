@@ -1,0 +1,72 @@
+{
+  "name": "@imgalchemy/core",
+  "version": "0.1.0",
+  "description": "Convert images in the browser: JPEG, PNG, WebP, AVIF, GIF, ICO, BMP, PDF, and reading TIFF, PSD, RAW, JPEG XL, SVG.",
+  "license": "MIT",
+  "author": "Ibrahim Haouari",
+  "keywords": [
+    "image",
+    "convert",
+    "converter",
+    "webp",
+    "avif",
+    "jpeg",
+    "png",
+    "gif",
+    "wasm",
+    "web-worker",
+    "browser"
+  ],
+  "homepage": "https://github.com/ImgAlchemy/imgalchemy#readme",
+  "bugs": "https://github.com/ImgAlchemy/imgalchemy/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ImgAlchemy/imgalchemy.git",
+    "directory": "packages/core"
+  },
+  "type": "module",
+  "sideEffects": [
+    "./dist/default-worker.js"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./worker": {
+      "types": "./dist/worker.d.ts",
+      "default": "./dist/worker.js"
+    },
+    "./wasm/*": "./dist/wasm/*",
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@imgalchemy/formats": "workspace:*",
+    "@jsquash/avif": "2.1.1",
+    "@jsquash/jpeg": "1.6.0",
+    "@jsquash/jxl": "1.3.0",
+    "@jsquash/oxipng": "2.3.0",
+    "@jsquash/png": "3.1.1",
+    "@jsquash/webp": "1.5.0",
+    "comlink": "4.4.2",
+    "wasm-feature-detect": "1.10.1"
+  },
+  "devDependencies": {
+    "@imgalchemy/config": "workspace:*",
+    "@types/node": "24.19.4",
+    "ag-psd": "34.2.6",
+    "gifenc": "1.0.3",
+    "utif2": "4.1.0"
+  }
+}

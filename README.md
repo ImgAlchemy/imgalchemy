@@ -2,8 +2,204 @@
 
 Convert images in the browser with one function. No server, no upload.
 
-The first version is being built on `develop`.
+- **Reads** JPEG, PNG, WebP, AVIF, GIF, JPEG XL, HEIC, SVG, BMP, ICO, TIFF, PSD, camera RAW and PDF
+- **Writes** JPEG, PNG, WebP, AVIF, GIF, BMP, ICO and PDF
+- Resizes, turns, crops, hides areas, adds a watermark, aims at a file size
+- Keeps animations between GIF, WebP and PNG
+- Removes metadata, the GPS position included, unless you ask to keep it
+- Works in Web Workers: the page stays responsive
+- About 7 kB on your page. Each codec is downloaded the first time a file needs it.
+
+```bash
+npm install imgalchemy
+```
+
+```ts
+import { convert } from 'imgalchemy';
+
+const { blob, width, height } = await convert(file, 'webp', { quality: 80 });
+```
+
+`file` is a `File` or a `Blob`. Its format is detected from its content, not from its name.
+
+## Set up your bundler
+
+The library is made of ES modules only, and finds its workers and `.wasm` files with
+`new URL('…', import.meta.url)`, which current bundlers understand.
+
+With **Vite**, add the plugin. Without it, the development server moves the packages away from the
+files that they load:
+
+```ts
+// vite.config.ts
+import imgalchemy from 'imgalchemy/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({ plugins: [imgalchemy()] });
+```
+
+[`examples/vite`](examples/vite) is a complete project. It is the bundler tested in this repository.
+
+## Usage
+
+### Options
+
+```ts
+await convert(file, 'jpg', {
+  quality: 82,
+  maxBytes: 500_000, // lowers the quality until the file fits
+  background: '#ffffff', // behind transparent pixels
+
+  // Done first, in pixels of the original picture
+  transform: { rotate: 90, flip: 'horizontal', crop: { x: 0, y: 0, width: 800, height: 600 } },
+  resize: { width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true },
+
+  // Places are fractions of the picture (0 to 1)
+  hide: { areas: [{ x: 0.4, y: 0.2, width: 0.1, height: 0.1 }], mode: 'pixelate' },
+  watermark: { image: logoCanvas, place: 'bottomRight', size: 20, opacity: 60 },
+
+  metadata: 'none', // 'none' (default), 'keep-safe' (date and orientation) or 'all'
+
+  signal: controller.signal, // cancels: rejects with an AbortError
+  onProgress: (step) => console.log(step), // 'read', 'decode', 'encode'
+});
+```
+
+Some formats have their own: `lossless` and `effort` (WebP), `effort` (AVIF), `progressive`
+(JPEG), `optimize` (PNG), `colors` and `dithering` (GIF), `sizes` (ICO), `pageSize` and `margin`
+(PDF), `loop`, `speed` and `dropFrames` (animations), `page` (PDF and TIFF input). Your editor
+shows them with their documentation.
+
+To hide something for good, use `mode: 'cover'`: what is blurred or pixelated can sometimes be
+guessed.
+
+### Result
+
+`convert()` gives `{ blob, format, mime, width, height, info }`. `info` says what isn't visible:
+pages in the file, animated frames kept, metadata kept, whether `maxBytes` was missed. To name the
+file:
+
+```ts
+import { outputName } from 'imgalchemy';
+
+outputName('photo.heic', 'webp'); // 'photo.webp'
+```
+
+### Pixels
+
+```ts
+import { decode, encode } from 'imgalchemy';
+
+const { pixels } = await decode(file, { maxSide: 1024 }); // ImageData, from any input format
+const blob = await encode(canvas, 'avif', { quality: 60 }); // ImageData, ImageBitmap or canvas
+```
+
+### What can be converted
+
+```ts
+import { canConvert, detect } from 'imgalchemy';
+
+canConvert('heic', 'jpg'); // true
+canConvert('jpg', 'jxl'); // 'needs-server': no encoder light enough for a browser
+canConvert('jpg', 'svg'); // false
+```
+
+### Errors
+
+Every error is an `ImgAlchemyError` with a stable `code`, except the `AbortError` of a cancelled
+conversion.
+
+```ts
+import { isImgAlchemyError } from 'imgalchemy';
+
+try {
+  await convert(file, 'png');
+} catch (error) {
+  if (isImgAlchemyError(error, 'CORRUPT_FILE')) showDamagedFile();
+}
+```
+
+| Code                  | Meaning                                                        |
+| --------------------- | -------------------------------------------------------------- |
+| `CORRUPT_FILE`        | The file is damaged                                            |
+| `UNSUPPORTED_PAIR`    | Unknown file, or no way between these formats                  |
+| `TOO_MANY_PIXELS`     | The image is too large for a browser                           |
+| `ANIMATION_TOO_LARGE` | Too many frames for their size                                 |
+| `NO_COMPOSITE`        | PSD saved without its flattened image                          |
+| `COLOR_MODE`          | PSD in a color mode that isn't read (Lab, duotone…)            |
+| `NO_PREVIEW`          | RAW file without a built-in preview                            |
+| `NEEDS_PLUGIN`        | `@imgalchemy/heic` or `@imgalchemy/pdf` is missing             |
+| `NEEDS_SERVER`        | Only a server can do it (JPEG XL or TIFF output, 10-bit AVIF…) |
+| `INVALID_ARGUMENT`    | An option is wrong                                             |
+| `INTERNAL`            | Anything else, with its `cause`                                |
+
+### Workers and `.wasm` files
+
+```ts
+import { configure, createConverter } from 'imgalchemy';
+
+// For the whole page, before the first conversion
+configure({
+  workers: { max: 2, idleTimeoutMs: 10_000 }, // default: cores - 1, 4 at most, 30 seconds
+  wasm: { baseUrl: '/codecs/' }, // files copied from @imgalchemy/core/dist/wasm
+});
+
+// Or apart from the rest
+const converter = createConverter({ workers: 1 });
+await converter.convert(file, 'webp');
+converter.destroy();
+```
+
+`workers: { max: 0 }` converts on the page. This is also what happens, with a warning in the
+console, where workers can't start.
+
+With a content security policy, allow `script-src 'wasm-unsafe-eval'` and `worker-src 'self'`.
+
+## Packages
+
+| Package                                   | Content                                                     |
+| ----------------------------------------- | ----------------------------------------------------------- |
+| [`imgalchemy`](packages/imgalchemy)       | Everything, ready to use                                    |
+| [`@imgalchemy/core`](packages/core)       | The engine, without HEIC and PDF input                      |
+| [`@imgalchemy/heic`](packages/heic)       | Plugin: reads HEIC in every browser (libheif, **LGPL-3.0**) |
+| [`@imgalchemy/pdf`](packages/pdf)         | Plugin: reads PDF pages (PDFium, through PDF Bastion)       |
+| [`@imgalchemy/formats`](packages/formats) | What is known of each format, and detection. No other code. |
+
+With `@imgalchemy/core`, you choose the plugins. The ones that run in a worker, such as HEIC, need
+a worker file of yours:
+
+```ts
+// worker.ts
+import { serve } from '@imgalchemy/core/worker';
+import { heic } from '@imgalchemy/heic/worker';
+
+serve({ plugins: [heic] });
+```
+
+```ts
+import { createConverter } from '@imgalchemy/core';
+import { heic } from '@imgalchemy/heic';
+
+const converter = createConverter({
+  plugins: [heic()],
+  worker: () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }),
+});
+```
+
+## Limits
+
+- **RAW**: gives the JPEG preview that the camera put in the file, not a development of the sensor
+  data.
+- **PSD**: gives the flattened image. **JPEG XL** and **AVIF** animations: the first frame.
+- Browsers only for now. Tested in Chromium, Firefox and WebKit.
+- The API can still change before 1.0. Changes are in the [changelog](packages/imgalchemy/CHANGELOG.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The codecs have their own licenses, all listed in
+[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). One of them matters if you redistribute your
+application: `@imgalchemy/heic`, which `imgalchemy` includes, uses **libheif under LGPL-3.0**. It
+stays in a file of its own, unmodified and loaded only for HEIC files. To do without it, use
+`@imgalchemy/core`.
+
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)

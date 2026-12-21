@@ -1,0 +1,8 @@
+{
+  "extends": "@imgalchemy/config/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["src", "tsdown.config.ts", "../../fixtures"]
+}

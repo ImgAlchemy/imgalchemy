@@ -1,0 +1,279 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  type Converter,
+  type ConverterOptions,
+  createConverter,
+  isImgAlchemyError,
+  pdf,
+} from '../dist/index.js';
+import { createConverter as createCoreConverter } from '@imgalchemy/core';
+import {
+  INPUTS,
+  colorAt,
+  convert,
+  decode,
+  encode,
+  expectGradient,
+  fixture,
+  gradient,
+  readBack,
+} from './helpers.ts';
+
+const made: Converter[] = [];
+/** Says when workers don't start, which nothing else shows. */
+const warn = vi.spyOn(console, 'warn');
+function make(options?: ConverterOptions): Converter {
+  const converter = createConverter(options);
+  made.push(converter);
+  return converter;
+}
+afterEach(() => {
+  const warnings = warn.mock.calls.splice(0);
+  vi.unstubAllGlobals();
+  for (const converter of made.splice(0)) converter.destroy();
+  expect(warnings).toEqual([]);
+});
+
+const code = (promise: Promise<unknown>) =>
+  promise.then(
+    () => 'resolved',
+    (error: unknown) => (isImgAlchemyError(error) ? error.code : (error as Error).name),
+  );
+
+describe('convert', () => {
+  it('goes by the content, not by the name', async () => {
+    const photo = new File([await fixture('sunset.jpg')], 'photo.png', { type: 'image/png' });
+    const steps: string[] = [];
+    const result = await convert(photo, 'webp', {
+      metadata: 'keep-safe',
+      onProgress: (step) => steps.push(step),
+    });
+    expect(result).toMatchObject({ format: 'webp', mime: 'image/webp', width: 64, height: 48 });
+    expect(steps).toEqual(['read', 'decode', 'encode', 'metadata']);
+  });
+
+  it('crops the original, then resizes', async () => {
+    const file = await encode(gradient(200, 100), 'png');
+    const right = await convert(file, 'png', {
+      transform: { crop: { x: 100, y: 0, width: 100, height: 100 } },
+      resize: { width: 50 },
+    });
+    expect([right.width, right.height]).toEqual([50, 50]);
+    const [red = 0] = colorAt(await readBack(right), 0.1, 0.5);
+    expect(red).toBeGreaterThan(120);
+    const turned = await convert(file, 'png', { transform: { rotate: 90 } });
+    expect([turned.width, turned.height]).toEqual([100, 200]);
+    // The left side of the original is now on top.
+    const [top = 0] = colorAt(await readBack(turned), 0.5, 0.05);
+    expect(top).toBeLessThan(30);
+  });
+
+  it('hides areas and draws a watermark, which can serve again', async () => {
+    const file = await encode(gradient(), 'png');
+    const canvas = new OffscreenCanvas(20, 20);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('No canvas.');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 20, 20);
+    const image = canvas.transferToImageBitmap();
+    const options = {
+      hide: { areas: [{ x: 0, y: 0, width: 0.25, height: 0.25 }], mode: 'cover' },
+      watermark: { image, place: 'bottomRight', size: 25, margin: 0, opacity: 100 },
+    } as const;
+    for (let i = 0; i < 2; i++) {
+      const pixels = await readBack(await convert(file, 'png', options));
+      expect(colorAt(pixels, 0.1, 0.1)).toEqual([0, 0, 0, 255]);
+      expect(colorAt(pixels, 0.9, 0.9)).toEqual([255, 255, 255, 255]);
+    }
+  });
+
+  it('fits in a size, or says that it cannot', async () => {
+    const file = await encode(gradient(800, 600), 'png');
+    const small = await convert(file, 'jpg', { maxBytes: 12_000 });
+    expect(small.blob.size).toBeLessThanOrEqual(12_000);
+    expect(small.info.targetMissed).toBeUndefined();
+    const missed = await convert(file, 'jpg', { maxBytes: 50 });
+    expect(missed.info.targetMissed).toBe(true);
+  });
+
+  it('keeps metadata only when asked to', async () => {
+    const photo = await fixture('photo-gps.jpg');
+    const text = async (blob: Blob) => new TextDecoder('latin1').decode(await blob.arrayBuffer());
+    const none = await convert(photo, 'webp');
+    expect(none.info.kept).toBeUndefined();
+    expect(await text(none.blob)).not.toMatch(/TestPhone|Lisbon|2024/);
+    const safe = await convert(photo, 'webp', { metadata: 'keep-safe' });
+    expect(safe.info.kept).toEqual(['date']);
+    expect(await text(safe.blob)).toContain('2024:07:14');
+    expect(await text(safe.blob)).not.toMatch(/TestPhone|Lisbon/);
+    const all = await convert(photo, 'webp', { metadata: 'all' });
+    expect(all.info.kept).toContain('location');
+  });
+
+  it('keeps animations, or takes their first frame', async () => {
+    const gif = await fixture('animated.gif');
+    for (const to of ['webp', 'png', 'gif'] as const) {
+      expect((await convert(gif, to)).info.animatedFrames, to).toBe(2);
+    }
+    expect((await convert(gif, 'jpg')).info).toEqual({ frames: 2 });
+  });
+
+  it('converts the page it is asked for', async () => {
+    const tiff = await fixture('two-pages.tif');
+    expect((await convert(tiff, 'png', { page: 2 })).info.pages).toBe(2);
+    expect(await code(convert(tiff, 'png', { page: 3 }))).toBe('INVALID_ARGUMENT');
+    expect(await code(convert(await fixture('sunset.pdf'), 'png', { page: 9 }))).toBe(
+      'INVALID_ARGUMENT',
+    );
+  });
+
+  it('draws PDF pages at the size that is wanted', async () => {
+    const file = await fixture('sunset.pdf');
+    const coarse = await make({ plugins: [pdf({ dpi: 36 })], workers: 0 }).convert(file, 'png');
+    const fine = await convert(file, 'png');
+    expect(fine.width / coarse.width).toBeCloseTo(4, 0);
+    expect((await convert(file, 'png', { resize: { width: 900 } })).width).toBe(900);
+  });
+
+  it('runs many conversions at once', async () => {
+    const file = await fixture('sunset.jpg');
+    const results = await Promise.all(Array.from({ length: 12 }, () => convert(file, 'webp')));
+    expect(new Set(results.map((result) => result.blob.size)).size).toBe(1);
+  });
+});
+
+describe('decode and encode', () => {
+  it('gives pixels, reduced when asked to', async () => {
+    const open = INPUTS.heic;
+    if (!open) throw new Error('No HEIC.');
+    const image = await decode(await open(), { maxSide: 32 });
+    expect(image.pixels).toBeInstanceOf(ImageData);
+    expect(image).toMatchObject({ format: 'heic', width: 32, height: 24 });
+    expectGradient(image.pixels);
+    expect((await decode(await open(), { maxSide: 500 })).width).toBe(64);
+  });
+
+  it('keeps every pixel in lossless formats, transparency included', async () => {
+    const source = gradient(64, 48, 120);
+    const before = source.data.slice();
+    const webp = await encode(source, 'webp', { lossless: true });
+    const { pixels } = await decode(webp);
+    expect([...source.data]).toEqual([...before]);
+    for (const [x, y] of [
+      [0.1, 0.1],
+      [0.9, 0.5],
+    ] as const) {
+      colorAt(pixels, x, y).forEach((value, i) =>
+        expect(Math.abs(value - (colorAt(source, x, y)[i] ?? 0))).toBeLessThanOrEqual(2),
+      );
+    }
+  });
+
+  it('takes bitmaps and canvases, and leaves them usable', async () => {
+    const bitmap = await createImageBitmap(gradient());
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 48;
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+    for (const source of [bitmap, canvas]) {
+      expectGradient((await decode(await encode(source, 'jpg'))).pixels);
+      expect(source.width).toBe(64);
+    }
+  });
+});
+
+describe('errors', () => {
+  it('have a code', async () => {
+    const jpg = await fixture('sunset.jpg');
+    expect(await code(convert(new Blob(['hello']), 'png'))).toBe('UNSUPPORTED_PAIR');
+    expect(await code(convert(jpg, 'svg'))).toBe('UNSUPPORTED_PAIR');
+    expect(await code(convert(jpg, 'jxl'))).toBe('NEEDS_SERVER');
+    expect(await code(convert(jpg, 'jpeg' as 'jpg'))).toBe('INVALID_ARGUMENT');
+    expect(await code(convert(jpg.slice(0, 200), 'png'))).toBe('CORRUPT_FILE');
+    expect(await code(convert((await fixture('sunset.pdf')).slice(0, 200), 'png'))).toBe(
+      'CORRUPT_FILE',
+    );
+    expect(await code(convert(new Blob(['<svg broken']), 'png'))).toBe('CORRUPT_FILE');
+  });
+
+  it('is an AbortError when cancelled, and the next conversion works', async () => {
+    const converter = make({ workers: 1 });
+    const file = await encode(gradient(1500, 1200), 'png');
+    const controller = new AbortController();
+    const slow = converter.convert(file, 'avif', {
+      signal: controller.signal,
+      onProgress: (step) => step === 'encode' && controller.abort(),
+    });
+    expect(await code(slow)).toBe('AbortError');
+    expect(await code(converter.convert(file, 'png', { signal: controller.signal }))).toBe(
+      'AbortError',
+    );
+    expect((await converter.convert(file, 'webp')).width).toBe(1500);
+  });
+});
+
+describe('createConverter', () => {
+  it('works on the page alone, plugins included', async () => {
+    const heic = await fixture('sunset.heic');
+    const converter = make({ workers: 0 });
+    expectGradient(await readBack(await converter.convert(heic, 'png')));
+    const pixels = gradient(64, 48, 0);
+    await converter.encode(pixels, 'jpg');
+    expect(pixels.data[3]).toBe(0);
+  });
+
+  it('works on the page when workers cannot start', async () => {
+    warn.mockImplementation(() => undefined);
+    const converter = make({ worker: () => new Worker('/nowhere.js', { type: 'module' }) });
+    expect((await converter.convert(await fixture('sunset.jpg'), 'webp')).width).toBe(64);
+    const refused = make({
+      worker: () => {
+        throw new Error('Refused.');
+      },
+    });
+    expect((await refused.convert(await fixture('sunset.jpg'), 'webp')).width).toBe(64);
+    expect(warn.mock.calls.splice(0)).toHaveLength(2);
+  });
+
+  it('takes the WebAssembly files from where it is told', async () => {
+    const base = `${new URL('../../core/dist/wasm', import.meta.url).href}/`;
+    const file = await fixture('sunset.jpg');
+    expect((await make({ assetsBase: base.slice(0, -1) }).convert(file, 'avif')).width).toBe(64);
+    const asked: string[] = [];
+    const converter = make({
+      wasm: {
+        resolve: (asset) => {
+          asked.push(asset);
+          return base + asset;
+        },
+      },
+    });
+    for (const options of [{ lossless: true }, {}]) {
+      await converter.convert(file, 'webp', options);
+    }
+    await converter.convert(file, 'png', { optimize: true });
+    await converter.convert(file, 'jpg', { progressive: true });
+    expect(asked.map((name) => name.replace('_simd', '')).sort()).toEqual([
+      'mozjpeg_enc.wasm',
+      'squoosh_oxipng_bg.wasm',
+      'squoosh_png_bg.wasm',
+      'webp_enc.wasm',
+    ]);
+    const lost = make({ assetsBase: '/nowhere/' });
+    expect(await code(lost.convert(file, 'avif'))).toBe('INTERNAL');
+  });
+
+  it('says which plugin is missing', async () => {
+    const core = createCoreConverter();
+    made.push(core);
+    expect(core.canConvert('heic', 'png')).toBe('needs-plugin');
+    expect(core.canConvert('pdf', 'png')).toBe('needs-plugin');
+    expect(await code(core.convert(await fixture('sunset.pdf'), 'png'))).toBe('NEEDS_PLUGIN');
+    expect((await core.convert(await fixture('sunset.jpg'), 'png')).width).toBe(64);
+    // Safari reads HEIC without the plugin.
+    expect(['NEEDS_PLUGIN', 'resolved']).toContain(
+      await code(core.convert(await fixture('sunset.heic'), 'png')),
+    );
+  });
+});

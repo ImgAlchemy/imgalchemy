@@ -30,7 +30,7 @@ test:browser` runs them in the three engines.
    `main` only receives releases.
 2. **Commit** with [Conventional Commits](https://www.conventionalcommits.org/):
    `type(scope): description`, 72 characters at most. Scopes: `formats`, `core`, `heic`, `pdf`,
-   `imgalchemy`, `examples`, `ci`, `deps`, `docs`, `release`. A Git hook checks the message.
+   `imgalchemy`, `cdn`, `examples`, `ci`, `deps`, `docs`, `release`. A Git hook checks the message.
 3. **Describe it for users** with `pnpm changeset`, if it changes a published package.
 4. **Run the checks**:
 

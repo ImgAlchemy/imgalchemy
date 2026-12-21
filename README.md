@@ -38,7 +38,18 @@ import { defineConfig } from 'vite';
 export default defineConfig({ plugins: [imgalchemy()] });
 ```
 
-[`examples/vite`](examples/vite) is a complete project. It is the bundler tested in this repository.
+With **Next.js** and Turbopack, there is nothing to set. Call the library from a client component.
+
+**Without a bundler**, load it from a CDN, with the exact version in the address:
+
+```html
+<script type="module">
+  import { convert } from 'https://cdn.jsdelivr.net/npm/@imgalchemy/cdn@0.1.0/dist/index.js';
+</script>
+```
+
+[`examples/`](examples) has a complete project for each: [Vite](examples/vite),
+[Next.js](examples/next) and [CDN](examples/cdn). They are built and tested with every change.
 
 ## Usage
 
@@ -157,13 +168,14 @@ With a content security policy, allow `script-src 'wasm-unsafe-eval'` and `worke
 
 ## Packages
 
-| Package                                   | Content                                                     |
-| ----------------------------------------- | ----------------------------------------------------------- |
-| [`imgalchemy`](packages/imgalchemy)       | Everything, ready to use                                    |
-| [`@imgalchemy/core`](packages/core)       | The engine, without HEIC and PDF input                      |
-| [`@imgalchemy/heic`](packages/heic)       | Plugin: reads HEIC in every browser (libheif, **LGPL-3.0**) |
-| [`@imgalchemy/pdf`](packages/pdf)         | Plugin: reads PDF pages (PDFium, through PDF Bastion)       |
-| [`@imgalchemy/formats`](packages/formats) | What is known of each format, and detection. No other code. |
+| Package                                   | Content                                                        |
+| ----------------------------------------- | -------------------------------------------------------------- |
+| [`imgalchemy`](packages/imgalchemy)       | Everything, ready to use                                       |
+| [`@imgalchemy/core`](packages/core)       | The engine, without HEIC and PDF input                         |
+| [`@imgalchemy/heic`](packages/heic)       | Plugin: reads HEIC in every browser (libheif, **LGPL-3.0**)    |
+| [`@imgalchemy/pdf`](packages/pdf)         | Plugin: reads PDF pages (PDFium, through PDF Bastion)          |
+| [`@imgalchemy/formats`](packages/formats) | What is known of each format, and detection. No other code.    |
+| [`@imgalchemy/cdn`](packages/cdn)         | `imgalchemy` in ready-made files, for a page without a bundler |
 
 With `@imgalchemy/core`, you choose the plugins. The ones that run in a worker, such as HEIC, need
 a worker file of yours:

@@ -35,8 +35,8 @@ export const pdf = ({ dpi = DEFAULT_DPI }: PdfOptions = {}): ImgAlchemyPlugin =>
           signal,
         });
         if (!image) throw new ImgAlchemyError('CORRUPT_FILE', 'Could not draw this page.');
-        const bitmap = await createImageBitmap(new Blob([image.bytes], { type: image.mimeType }));
-        return { bitmap, pages: pageCount };
+        const input = image.bytes.slice().buffer as ArrayBuffer;
+        return { input, from: 'png', pages: pageCount };
       } catch (cause) {
         if (signal?.aborted) throw abortError();
         if (!bastion.isPdfBastionError(cause)) throw cause;

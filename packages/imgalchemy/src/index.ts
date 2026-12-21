@@ -2,6 +2,7 @@
  * Everything in one package: `@imgalchemy/core` with the HEIC and PDF plugins, and a worker that
  * has them. Nothing to set up, and still nothing downloaded before it is needed.
  */
+import { startWorker } from '#start-worker';
 import {
   type Converter,
   type ConverterOptions,
@@ -17,9 +18,7 @@ export { heic } from '@imgalchemy/heic';
 /** A converter with its own settings. It has the HEIC and PDF plugins, unless it is given some. */
 export function createConverter(options: ConverterOptions = {}): Converter {
   return createCoreConverter({
-    // Literal `new Worker(new URL(…, import.meta.url))`: how bundlers find the file.
-    worker: () =>
-      new Worker(new URL('./worker.js', import.meta.url), { type: 'module', name: 'imgalchemy' }),
+    worker: startWorker,
     plugins: [heic(), pdf()],
     ...options,
   });

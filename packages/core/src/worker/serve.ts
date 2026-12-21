@@ -1,4 +1,5 @@
-import { expose, transfer } from 'comlink';
+import { callerEndpoint } from '#runtime/engine';
+import { type Remote, expose, releaseProxy, transfer } from 'comlink';
 
 import { type WasmResolver, setWasmSettings } from '../codecs/wasm.ts';
 import { type ErrorData, toErrorData } from '../errors.ts';
@@ -16,10 +17,15 @@ function createApi(plugins: readonly WorkerPlugin[]) {
   const decoders = decodersOf(plugins);
   return {
     /** Answers once the worker is ready. */
-    init(baseUrl?: string, resolve?: WasmResolver): void {
+    init(): void {},
+    /** Comlink carries functions as arguments only, not inside an object. */
+    async run(
+      job: Job,
+      baseUrl?: string,
+      resolve?: WasmResolver,
+      onStep?: (step: Step) => void,
+    ): Promise<JobResponse> {
       setWasmSettings({ baseUrl, resolve });
-    },
-    async run(job: Job, onStep?: (step: Step) => void): Promise<JobResponse> {
       try {
         const result = await runJob(job, {
           decoders,
@@ -31,6 +37,11 @@ function createApi(plugins: readonly WorkerPlugin[]) {
         return transfer({ ok: true, result }, [buffer]);
       } catch (error) {
         return { ok: false, error: toErrorData(error) };
+      } finally {
+        // Each function has a channel of its own, that would keep a Node process from ending.
+        for (const given of [resolve, onStep]) {
+          (given as Remote<() => void> | undefined)?.[releaseProxy]();
+        }
       }
     },
   };
@@ -40,5 +51,5 @@ export type WorkerApi = ReturnType<typeof createApi>;
 
 /** Makes the current worker a conversion worker. Call it once, at the top of a worker file. */
 export function serve({ plugins = [] }: { plugins?: readonly WorkerPlugin[] } = {}): void {
-  expose(createApi(plugins));
+  expose(createApi(plugins), callerEndpoint());
 }

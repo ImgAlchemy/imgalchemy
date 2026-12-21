@@ -5,7 +5,7 @@ import {
   type Decoded,
   type Decoders,
   MAX_PIXELS,
-  bitmapToPixels,
+  pictureToPixels,
   decode,
   encode,
   mimeOf,
@@ -110,12 +110,13 @@ async function open(job: Job, decoders: Decoders | undefined): Promise<Decoded> 
   const { source, options } = job;
   if (source.kind === 'pixels') return { pixels: source.pixels };
   if (source.kind === 'bitmap') {
-    return { pixels: bitmapToPixels(source.bitmap), pages: source.pages };
+    return { pixels: pictureToPixels(source.bitmap), pages: source.pages };
   }
-  return decode(source.input, source.from, {
+  const decoded = await decode(source.input, source.from, {
     plugins: decoders,
     page: numberOr(options.page, 1),
   });
+  return { ...decoded, pages: source.pages ?? decoded.pages };
 }
 
 /** What is known, without the keys that say nothing. */

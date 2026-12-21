@@ -1,0 +1,12 @@
+{
+  "name": "imgalchemy-example-node",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "imgalchemy": "file:../.tarballs/imgalchemy.tgz"
+  }
+}

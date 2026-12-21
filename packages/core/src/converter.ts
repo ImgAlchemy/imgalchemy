@@ -1,3 +1,11 @@
+import {
+  READS_SVG,
+  baseAddress,
+  canStartWorkers,
+  defaultWorker,
+  imageData,
+  toPicture,
+} from '#runtime/page';
 import { type FormatId, getFormat, isFormatId } from '@imgalchemy/formats';
 
 import { type Capability, planConversion } from './capabilities.ts';
@@ -16,6 +24,8 @@ import { detectFormat, openSource } from './page/source.ts';
 import type { Pixels } from './pipeline/pixels.ts';
 import type { ImgAlchemyPlugin } from './plugin.ts';
 import type { WorkerPool } from './pool.ts';
+import { type PixelSource, toRgba } from './page/rgba.ts';
+import type { StartedWorker } from './runtime/types.ts';
 import type { ConvertInfo, EngineOptions, Job, JobResult, Source, Step } from './types.ts';
 
 export interface ConvertResult {
@@ -37,13 +47,17 @@ export interface DecodeResult {
   info: Pick<ConvertInfo, 'pages' | 'preview'>;
 }
 
-export type EncodeSource = ImageData | ImageBitmap | HTMLCanvasElement | OffscreenCanvas;
+/** In Node, pixels only. */
+export type EncodeSource = PixelSource | ImageBitmap | HTMLCanvasElement | OffscreenCanvas;
+
+/** A file, or its bytes. */
+export type ImageInput = Blob | ArrayBuffer | Uint8Array;
 
 export interface ConverterOptions {
   /** Number of workers, or their settings. 0 runs everything on the page. Default `auto`. */
   workers?: 'auto' | number | WorkerSettings;
   /** Starts a worker that calls `serve()`, needed by the plugins that run in one. */
-  worker?: () => Worker;
+  worker?: () => StartedWorker;
   plugins?: readonly ImgAlchemyPlugin[];
   /** Folder or CDN that serves the `.wasm` files. Same as `wasm.baseUrl`. */
   assetsBase?: string;
@@ -52,9 +66,9 @@ export interface ConverterOptions {
 
 export interface Converter {
   /** Converts an image file to another format. */
-  convert(file: Blob, to: FormatId, options?: ConvertOptions): Promise<ConvertResult>;
+  convert(file: ImageInput, to: FormatId, options?: ConvertOptions): Promise<ConvertResult>;
   /** The pixels of an image file. Animations: the first frame. */
-  decode(file: Blob, options?: DecodeOptions): Promise<DecodeResult>;
+  decode(file: ImageInput, options?: DecodeOptions): Promise<DecodeResult>;
   /** An image file from pixels. */
   encode(
     source: EncodeSource,
@@ -68,13 +82,6 @@ export interface Converter {
 }
 
 const DEFAULT_IDLE_MS = 30_000;
-
-/** Literal `new Worker(new URL(…, import.meta.url))`: how bundlers find the file. */
-const defaultWorker = () =>
-  new Worker(new URL('./default-worker.js', import.meta.url), {
-    type: 'module',
-    name: 'imgalchemy',
-  });
 
 function checkFormat(format: unknown): asserts format is FormatId {
   if (!isFormatId(format)) {
@@ -96,6 +103,9 @@ export function poolSize(cores = globalThis.navigator?.hardwareConcurrency ?? 2)
   return Math.max(1, Math.min(cores - 1, 4));
 }
 
+const toBlob = (file: ImageInput): Blob =>
+  file instanceof Blob ? file : new Blob([file as BlobPart]);
+
 const checkSignal = (signal: AbortSignal | undefined) => {
   if (signal?.aborted) throw abortError();
 };
@@ -115,7 +125,7 @@ export function createConverter(options: ConverterOptions = {}): Converter {
     const find = options.wasm?.resolve ?? shared?.resolve;
     const base = options.assetsBase ?? options.wasm?.baseUrl ?? shared?.baseUrl;
     // A worker has another address than the page: relative ones are the page's.
-    const absolute = (address: string | URL) => new URL(address, document.baseURI).href;
+    const absolute = (address: string | URL) => new URL(address, baseAddress()).href;
     return {
       baseUrl: base === undefined ? undefined : absolute(base),
       resolve:
@@ -184,7 +194,7 @@ export function createConverter(options: ConverterOptions = {}): Converter {
     signal?: AbortSignal,
     onStep?: (step: Step) => void,
   ): Promise<JobResult> {
-    if (workersFail || maxWorkers() <= 0 || typeof Worker === 'undefined') {
+    if (workersFail || maxWorkers() <= 0 || !canStartWorkers()) {
       return runInline(job, signal, onStep);
     }
     try {
@@ -203,7 +213,7 @@ export function createConverter(options: ConverterOptions = {}): Converter {
 
   /** The way to `to`, or the reason why there is none. */
   function plan(from: FormatId, to: FormatId, engineOptions: EngineOptions) {
-    const found = planConversion(from, to, engineOptions, plugins);
+    const found = planConversion(from, to, engineOptions, plugins, READS_SVG);
     if (found.can === true) return { to, engine: found.engine };
     // Safari reads HEIC by itself: only the attempt tells.
     if (found.can === 'needs-plugin' && from === 'heic') return { to, engine: 'wasm' as const };
@@ -211,7 +221,8 @@ export function createConverter(options: ConverterOptions = {}): Converter {
   }
 
   return {
-    async convert(file, to, convertOptions = {}) {
+    async convert(input, to, convertOptions = {}) {
+      const file = toBlob(input);
       const { signal, onProgress, resize } = convertOptions;
       checkFormat(to);
       checkSignal(signal);
@@ -238,7 +249,8 @@ export function createConverter(options: ConverterOptions = {}): Converter {
       return { blob, format: to, mime, width, height, info };
     },
 
-    async decode(file, { maxSide, page, from: known, signal } = {}) {
+    async decode(input, { maxSide, page, from: known, signal } = {}) {
+      const file = toBlob(input);
       checkPage(page);
       checkSignal(signal);
       const from = known ?? (await detectFormat(file));
@@ -264,7 +276,7 @@ export function createConverter(options: ConverterOptions = {}): Converter {
       checkSignal(signal);
       const { data, width, height } = result.output as Pixels;
       return {
-        pixels: new ImageData(data, width, height),
+        pixels: imageData({ data, width, height }),
         format: from,
         width,
         height,
@@ -279,16 +291,9 @@ export function createConverter(options: ConverterOptions = {}): Converter {
       const target = plan('png', format, engineOptions);
       // Pixels go as they are, copied: a bitmap would lose the colors under their transparency.
       const source: Source =
-        picture instanceof ImageData
-          ? {
-              kind: 'pixels',
-              pixels: {
-                data: picture.data as Pixels['data'],
-                width: picture.width,
-                height: picture.height,
-              },
-            }
-          : { kind: 'bitmap', bitmap: await createImageBitmap(picture) };
+        'data' in picture
+          ? { kind: 'pixels', pixels: toRgba(picture) }
+          : { kind: 'bitmap', bitmap: (await toPicture(picture)) as ImageBitmap };
       const { output, mime } = await run({ source, options: engineOptions, target }, signal);
       checkSignal(signal);
       return new Blob([output as ArrayBuffer], { type: mime });
@@ -296,7 +301,7 @@ export function createConverter(options: ConverterOptions = {}): Converter {
 
     canConvert(from, to, encodeOptions = {}) {
       if (!isFormatId(from) || !isFormatId(to)) return false;
-      return planConversion(from, to, encodeOptions, plugins).can;
+      return planConversion(from, to, encodeOptions, plugins, READS_SVG).can;
     },
 
     destroy() {

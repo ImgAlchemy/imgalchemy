@@ -363,6 +363,9 @@ importers:
       '@imgalchemy/config':
         specifier: workspace:*
         version: link:../config
+      '@types/node':
+        specifier: 24.19.4
+        version: 24.19.4
 
   packages/pdf:
     dependencies:

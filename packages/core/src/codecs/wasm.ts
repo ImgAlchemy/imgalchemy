@@ -1,3 +1,5 @@
+import { ownWasm, readAddress } from '#runtime/engine';
+
 import { ImgAlchemyError } from '../errors.ts';
 
 /** The WebAssembly files of the codecs, also copied to `dist/wasm/` to be self-hosted. */
@@ -21,7 +23,7 @@ export type WasmResolver = (
   asset: WasmAsset,
 ) => string | URL | BufferSource | Promise<string | URL | BufferSource>;
 
-/** Where the files are: `resolve` first, then `baseUrl`, then next to the codec's own code. */
+/** Where the files are: `resolve` first, then `baseUrl`, then the installed package. */
 export interface WasmSettings {
   resolve?: WasmResolver;
   baseUrl?: string;
@@ -33,30 +35,27 @@ export function setWasmSettings(value: WasmSettings): void {
   settings = value;
 }
 
-async function download(url: string | URL, asset: WasmAsset): Promise<ArrayBuffer> {
-  const response = await fetch(url).catch((cause: unknown) => {
-    throw new ImgAlchemyError('INTERNAL', `Cannot load ${asset} from ${url}.`, { cause });
+async function download(url: string | URL, asset: WasmAsset): Promise<BufferSource> {
+  return readAddress(url).catch((cause: unknown) => {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    throw new ImgAlchemyError('INTERNAL', `Cannot load ${asset} from ${url}: ${reason}.`, {
+      cause,
+    });
   });
-  if (!response.ok) {
-    throw new ImgAlchemyError(
-      'INTERNAL',
-      `Cannot load ${asset} from ${url}: HTTP ${response.status}.`,
-    );
-  }
-  return response.arrayBuffer();
 }
 
 /** The compiled file, or undefined to let the codec use its `new URL(…, import.meta.url)`. */
 async function locate(asset: WasmAsset): Promise<WebAssembly.Module | undefined> {
   const { resolve, baseUrl } = settings;
-  if (resolve) {
-    const found = await resolve(asset);
-    const isAddress = typeof found === 'string' || found instanceof URL;
-    return WebAssembly.compile(isAddress ? await download(found, asset) : found);
-  }
-  if (baseUrl === undefined) return undefined;
-  const folder = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-  return WebAssembly.compile(await download(`${folder}${asset}`, asset));
+  let found: Awaited<ReturnType<WasmResolver>> | undefined;
+  if (resolve) found = await resolve(asset);
+  else if (baseUrl === undefined) found = await ownWasm(asset);
+  else found = `${baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`}${asset}`;
+  if (found === undefined) return undefined;
+  const isAddress = typeof found === 'string' || found instanceof URL;
+  return WebAssembly.compile(
+    isAddress ? await download(found as string | URL, asset) : (found as BufferSource),
+  );
 }
 
 const ready = new Map<string, Promise<unknown>>();

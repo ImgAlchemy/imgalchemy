@@ -10,6 +10,7 @@ import {
 import { createConverter as createCoreConverter } from '@imgalchemy/core';
 import {
   INPUTS,
+  IN_NODE,
   colorAt,
   convert,
   decode,
@@ -41,6 +42,24 @@ const code = (promise: Promise<unknown>) =>
     (error: unknown) => (isImgAlchemyError(error) ? error.code : (error as Error).name),
   );
 
+/** An AVIF file whose color property, which readers do without, becomes another one. */
+function withProperty(avif: Uint8Array<ArrayBuffer>, type: string, value: number): Blob {
+  const file = avif.slice();
+  const text = new TextDecoder('latin1').decode(file);
+  const at = text.indexOf('colr');
+  const list = text.indexOf('ipco');
+  let index = 1;
+  for (let box = list + 4; box + 4 < at; index++) box += new DataView(file.buffer).getUint32(box);
+  file.set(new TextEncoder().encode(type), at);
+  file.fill(0, at + 4, at + 15).set([value], at + 4);
+  // The item has to say that it can't be shown without this property.
+  const links = text.indexOf('ipma') + 4 + 4 + 4 + 2;
+  for (let i = 1; i <= (file[links] ?? 0); i++) {
+    if (((file[links + i] ?? 0) & 0x7f) === index) file[links + i] = 0x80 | index;
+  }
+  return new Blob([file]);
+}
+
 describe('convert', () => {
   it('goes by the content, not by the name', async () => {
     const photo = new File([await fixture('sunset.jpg')], 'photo.png', { type: 'image/png' });
@@ -71,12 +90,10 @@ describe('convert', () => {
 
   it('hides areas and draws a watermark, which can serve again', async () => {
     const file = await encode(gradient(), 'png');
-    const canvas = new OffscreenCanvas(20, 20);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('No canvas.');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 20, 20);
-    const image = canvas.transferToImageBitmap();
+    const white = { data: new Uint8ClampedArray(20 * 20 * 4).fill(255), width: 20, height: 20 };
+    const image = IN_NODE
+      ? white
+      : await createImageBitmap(new ImageData(white.data, white.width, white.height));
     const options = {
       hide: { areas: [{ x: 0, y: 0, width: 0.25, height: 0.25 }], mode: 'cover' },
       watermark: { image, place: 'bottomRight', size: 25, margin: 0, opacity: 100 },
@@ -86,6 +103,29 @@ describe('convert', () => {
       expect(colorAt(pixels, 0.1, 0.1)).toEqual([0, 0, 0, 255]);
       expect(colorAt(pixels, 0.9, 0.9)).toEqual([255, 255, 255, 255]);
     }
+  });
+
+  it('refuses a watermark whose pixels are not RGBA', async () => {
+    const image = { data: new Uint8Array(12), width: 2, height: 2 };
+    expect(await code(convert(await fixture('sunset.jpg'), 'png', { watermark: { image } }))).toBe(
+      'INVALID_ARGUMENT',
+    );
+  });
+
+  it('turns AVIF files as they say, the same way everywhere', async () => {
+    const corner = async (blob: Blob) => {
+      const { pixels } = await decode(blob);
+      const [red = 0, green = 0] = colorAt(pixels, 0.05, 0.05);
+      return [pixels.width, pixels.height, red > 128, green > 128];
+    };
+    const file = new Uint8Array(await (await encode(gradient(), 'avif')).arrayBuffer());
+    expect(await corner(new Blob([file]))).toEqual([64, 48, false, false]);
+    // A quarter turn to the left puts the right side, red, on top.
+    expect(await corner(withProperty(file, 'irot', 1))).toEqual([48, 64, true, false]);
+    expect(await corner(withProperty(file, 'irot', 3))).toEqual([48, 64, false, true]);
+    // Mirrored: the bottom, green, goes on top; the right goes to the left.
+    expect(await corner(withProperty(file, 'imir', 0))).toEqual([64, 48, false, true]);
+    expect(await corner(withProperty(file, 'imir', 1))).toEqual([64, 48, true, false]);
   });
 
   it('fits in a size, or says that it cannot', async () => {
@@ -136,6 +176,19 @@ describe('convert', () => {
     expect((await convert(file, 'png', { resize: { width: 900 } })).width).toBe(900);
   });
 
+  it('takes the bytes of a file, and pixels of other libraries', async () => {
+    const bytes = new Uint8Array(await (await fixture('sunset.jpg')).arrayBuffer());
+    expect((await convert(bytes, 'webp')).width).toBe(64);
+    expect((await convert(bytes.buffer, 'webp')).width).toBe(64);
+    expect(bytes.length).toBeGreaterThan(0);
+    const { data, width, height } = gradient();
+    const png = await encode({ data: new Uint8Array(data), width, height }, 'png');
+    expectGradient((await decode(png)).pixels);
+    expect(await code(encode({ data: new Uint8Array(9), width, height }, 'png'))).toBe(
+      'INVALID_ARGUMENT',
+    );
+  });
+
   it('runs many conversions at once', async () => {
     const file = await fixture('sunset.jpg');
     const results = await Promise.all(Array.from({ length: 12 }, () => convert(file, 'webp')));
@@ -148,7 +201,7 @@ describe('decode and encode', () => {
     const open = INPUTS.heic;
     if (!open) throw new Error('No HEIC.');
     const image = await decode(await open(), { maxSide: 32 });
-    expect(image.pixels).toBeInstanceOf(ImageData);
+    if (!IN_NODE) expect(image.pixels).toBeInstanceOf(ImageData);
     expect(image).toMatchObject({ format: 'heic', width: 32, height: 24 });
     expectGradient(image.pixels);
     expect((await decode(await open(), { maxSide: 500 })).width).toBe(64);
@@ -170,7 +223,7 @@ describe('decode and encode', () => {
     }
   });
 
-  it('takes bitmaps and canvases, and leaves them usable', async () => {
+  it.skipIf(IN_NODE)('takes bitmaps and canvases, and leaves them usable', async () => {
     const bitmap = await createImageBitmap(gradient());
     const canvas = document.createElement('canvas');
     canvas.width = 64;
@@ -194,7 +247,9 @@ describe('errors', () => {
     expect(await code(convert((await fixture('sunset.pdf')).slice(0, 200), 'png'))).toBe(
       'CORRUPT_FILE',
     );
-    expect(await code(convert(new Blob(['<svg broken']), 'png'))).toBe('CORRUPT_FILE');
+    expect(await code(convert(new Blob(['<svg broken']), 'png'))).toBe(
+      IN_NODE ? 'UNSUPPORTED_PAIR' : 'CORRUPT_FILE',
+    );
   });
 
   it('is an AbortError when cancelled, and the next conversion works', async () => {
@@ -255,6 +310,8 @@ describe('createConverter', () => {
     await converter.convert(file, 'png', { optimize: true });
     await converter.convert(file, 'jpg', { progressive: true });
     expect(asked.map((name) => name.replace('_simd', '')).sort()).toEqual([
+      // A browser reads JPEG by itself.
+      ...(IN_NODE ? ['mozjpeg_dec.wasm'] : []),
       'mozjpeg_enc.wasm',
       'squoosh_oxipng_bg.wasm',
       'squoosh_png_bg.wasm',

@@ -1,12 +1,14 @@
-import { type FormatId, getFormat } from '@imgalchemy/formats';
+import { decodeNative, encodeNative, scale, toPixels } from '#runtime/engine';
+import type { FormatId } from '@imgalchemy/formats';
 
 import { ImgAlchemyError, isImgAlchemyError } from '../errors.ts';
 import { encodeBmp } from './bmp.ts';
 import { encodeGif } from './gif.ts';
 import { buildIco, parseIcoSizes } from './ico.ts';
-import { canvasFor, toCanvas } from '../pipeline/canvas.ts';
+import { blank, draw } from '../animation/canvas.ts';
+import { orient } from '../pipeline/orient.ts';
 import { type Pixels, flattenAlpha } from '../pipeline/pixels.ts';
-import type { EngineOptions } from '../types.ts';
+import type { EngineOptions, Picture } from '../types.ts';
 import {
   decodeAvif,
   decodeJpeg,
@@ -27,13 +29,25 @@ import { decodeTiff } from './tiff.ts';
 export type Decoder = (input: ArrayBuffer, limits: { maxPixels: number }) => Promise<Pixels>;
 export type Decoders = Partial<Record<FormatId, Decoder>>;
 
-/** Formats read with WebAssembly when the browser can't. */
-const WASM_DECODERS: Partial<Record<FormatId, (input: ArrayBuffer) => Promise<Pixels | null>>> = {
-  jpg: decodeJpeg,
-  png: decodePng,
-  webp: decodeWebp,
-  avif: decodeAvif,
+/** The right way up: browsers turn a photo as its file says, the codecs don't. */
+const upright =
+  (decoder: (input: ArrayBuffer) => Promise<Pixels | null>, from: FormatId) =>
+  async (input: ArrayBuffer): Promise<Pixels | null> => {
+    const pixels = await decoder(input);
+    const { orientationOf } = await import('./orientation.ts');
+    return pixels && orient(pixels, orientationOf(new Uint8Array(input), from));
+  };
+
+/** Formats that we read when the browser can't, or when there is none. */
+const OWN_DECODERS: Partial<Record<FormatId, (input: ArrayBuffer) => Promise<Pixels | null>>> = {
+  jpg: upright(decodeJpeg, 'jpg'),
+  png: upright(decodePng, 'png'),
+  webp: upright(decodeWebp, 'webp'),
+  avif: upright(decodeAvif, 'avif'),
   jxl: decodeJxl,
+  gif: async (input) => (await import('./still.ts')).decodeGif(input),
+  bmp: async (input) => (await import('./still.ts')).decodeBmp(input),
+  ico: async (input) => (await import('./still.ts')).decodeIco(input),
 };
 
 /** Read by plugins only, when the browser itself can't. */
@@ -42,17 +56,12 @@ const PLUGIN_FORMATS: ReadonlySet<FormatId> = new Set(['heic', 'pdf']);
 /** Above this, decoding could exhaust the device's memory. */
 export const MAX_PIXELS = 268_435_456; // 16384²: canvas limit in most browsers
 
-export function bitmapToPixels(bitmap: ImageBitmap): Pixels {
-  if (bitmap.width * bitmap.height > MAX_PIXELS) {
-    throw new ImgAlchemyError(
-      'TOO_MANY_PIXELS',
-      `Image too large: ${bitmap.width}×${bitmap.height}.`,
-    );
+export function pictureToPixels(picture: Picture): Pixels {
+  const { width, height } = picture;
+  if (width * height > MAX_PIXELS) {
+    throw new ImgAlchemyError('TOO_MANY_PIXELS', `Image too large: ${width}×${height}.`);
   }
-  const { ctx } = canvasFor(bitmap.width, bitmap.height);
-  ctx.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  return ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
+  return toPixels(picture);
 }
 
 export interface Decoded {
@@ -78,7 +87,7 @@ export async function decode(
     } catch (error) {
       if (!isImgAlchemyError(error, 'CORRUPT_FILE')) throw error;
       // e.g. a compression utif2 doesn't know: Safari may still read it.
-      return { pixels: await decodeNative(input, from) };
+      return { pixels: await readNative(input, from) };
     }
   }
   if (from === 'psd') {
@@ -86,7 +95,7 @@ export async function decode(
     return { pixels: await decodePsd(input, MAX_PIXELS) };
   }
   if (from === 'raw') {
-    const { findPreview, orient } = await import('./raw.ts');
+    const { findPreview } = await import('./raw.ts');
     const found = findPreview(new Uint8Array(input));
     if (!found) throw new ImgAlchemyError('NO_PREVIEW', 'No JPEG preview in this RAW file.');
     const jpeg = await decode(found.jpeg.slice().buffer, 'jpg');
@@ -94,7 +103,7 @@ export async function decode(
     return { pixels, preview: { width: pixels.width, height: pixels.height } };
   }
   try {
-    return { pixels: await decodeNative(input, from) };
+    return { pixels: await readNative(input, from) };
   } catch (error) {
     if (!isImgAlchemyError(error, 'CORRUPT_FILE')) throw error;
     const plugin = plugins[from];
@@ -102,7 +111,7 @@ export async function decode(
     if (PLUGIN_FORMATS.has(from)) {
       throw new ImgAlchemyError('NEEDS_PLUGIN', `Reading ${from} needs @imgalchemy/${from}.`);
     }
-    const pixels = await WASM_DECODERS[from]?.(input).catch((cause: unknown) => {
+    const pixels = await OWN_DECODERS[from]?.(input).catch((cause: unknown) => {
       if (isImgAlchemyError(cause)) throw cause;
       return null;
     });
@@ -111,22 +120,12 @@ export async function decode(
   }
 }
 
-async function decodeNative(input: ArrayBuffer, from: FormatId): Promise<Pixels> {
-  try {
-    const bitmap = await createImageBitmap(
-      new Blob([input], { type: getFormat(from).mime[0] ?? '' }),
-      {
-        // The canvas multiplies colors by alpha in any case, and Safari does it a second time to a
-        // bitmap that isn't: semi-transparent pixels come out too light.
-        premultiplyAlpha: 'premultiply',
-        colorSpaceConversion: 'default',
-      },
-    );
-    return bitmapToPixels(bitmap);
-  } catch (error) {
-    if (error instanceof ImgAlchemyError) throw error;
-    throw new ImgAlchemyError('CORRUPT_FILE', `The browser could not decode this ${from} file.`);
-  }
+async function readNative(input: ArrayBuffer, from: FormatId): Promise<Pixels> {
+  const bitmap = await decodeNative(input, from).catch((cause: unknown) => {
+    const message = `The browser could not decode this ${from} file.`;
+    throw new ImgAlchemyError('CORRUPT_FILE', message, { cause });
+  });
+  return pictureToPixels(bitmap);
 }
 
 const MIME: Partial<Record<FormatId, string>> = {
@@ -144,22 +143,6 @@ export function mimeOf(format: FormatId): string {
   return MIME[format] ?? 'application/octet-stream';
 }
 
-/**
- * The browser's own encoder. Returns null when it can't write this type (Safari silently
- * writes PNG instead of WebP, for instance), so the caller falls back to our wasm encoder.
- */
-async function nativeEncode(
-  img: Pixels,
-  type: string,
-  quality?: number,
-): Promise<ArrayBuffer | null> {
-  const canvas = toCanvas(img);
-  const blob = await canvas.convertToBlob(
-    quality === undefined ? { type } : { type, quality: quality / 100 },
-  );
-  return blob.type === type ? blob.arrayBuffer() : null;
-}
-
 /** JPEG quality inside PDFs: documents are read and printed, so detail matters more than size. */
 const PDF_JPEG_QUALITY = 92;
 
@@ -167,20 +150,17 @@ const num = (value: unknown, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 
 async function encodeIco(img: Pixels, options: EngineOptions): Promise<ArrayBuffer> {
-  const source = toCanvas(img);
   const entries = await Promise.all(
     parseIcoSizes(options.sizes).map(async (size) => {
       // Fit the image in a transparent square, keeping its aspect ratio.
-      const { canvas, ctx } = canvasFor(size, size);
-      const scale = Math.min(size / img.width, size / img.height);
-      const w = Math.max(1, Math.round(img.width * scale));
-      const h = Math.max(1, Math.round(img.height * scale));
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(source, Math.floor((size - w) / 2), Math.floor((size - h) / 2), w, h);
-      const png = new Uint8Array(
-        await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer(),
-      );
-      return { size, png };
+      const ratio = Math.min(size / img.width, size / img.height);
+      const w = Math.max(1, Math.round(img.width * ratio));
+      const h = Math.max(1, Math.round(img.height * ratio));
+      const square = blank(size, size);
+      const fitted = scale(img, [0, 0, img.width, img.height], w, h);
+      draw(square, fitted, Math.floor((size - w) / 2), Math.floor((size - h) / 2), false);
+      const png = (await encodeNative(square, 'image/png')) ?? (await encodePng(square));
+      return { size, png: new Uint8Array(png) };
     }),
   );
   return buildIco(entries).buffer;
@@ -196,7 +176,7 @@ export async function encode(
     case 'jpg': {
       flattenAlpha(img, options.background);
       const quality = num(options.quality, 82);
-      const native = engine === 'native' ? await nativeEncode(img, 'image/jpeg', quality) : null;
+      const native = engine === 'native' ? await encodeNative(img, 'image/jpeg', quality) : null;
       if (native) return native;
       return encodeJpeg(img, { quality, progressive: options.progressive !== false });
     }
@@ -208,7 +188,7 @@ export async function encode(
         );
       }
       const png =
-        (engine === 'native' ? await nativeEncode(img, 'image/png') : null) ??
+        (engine === 'native' ? await encodeNative(img, 'image/png') : null) ??
         (await encodePng(img));
       if (options.optimize !== true) return png;
       const { default: optimise } = await import('./oxipng.ts');
@@ -216,7 +196,7 @@ export async function encode(
     }
     case 'webp': {
       const quality = num(options.quality, 80);
-      const native = engine === 'native' ? await nativeEncode(img, 'image/webp', quality) : null;
+      const native = engine === 'native' ? await encodeNative(img, 'image/webp', quality) : null;
       if (native) return native;
       return encodeWebp(img, {
         quality,
@@ -243,7 +223,7 @@ export async function encode(
       // A PDF page holds the image as a JPEG, so transparency goes on a white page.
       flattenAlpha(img, options.background);
       const jpeg =
-        (await nativeEncode(img, 'image/jpeg', PDF_JPEG_QUALITY)) ??
+        (await encodeNative(img, 'image/jpeg', PDF_JPEG_QUALITY)) ??
         (await encodeJpeg(img, { quality: PDF_JPEG_QUALITY }));
       const { buildPdf } = await import('./pdf.ts');
       const size =

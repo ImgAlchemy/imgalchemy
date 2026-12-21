@@ -14,7 +14,7 @@ export default [
     ],
   },
   ...base,
-  { files: ['scripts/**'], rules: { 'no-console': 'off' } },
+  { files: ['scripts/**', 'examples/node/**'], rules: { 'no-console': 'off' } },
   // An example reads better without the checks of elements that are in its own page.
   { files: ['examples/**'], rules: { '@typescript-eslint/no-non-null-assertion': 'off' } },
 ];

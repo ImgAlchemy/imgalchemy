@@ -3,24 +3,29 @@ import { expect } from 'vitest';
 import { cr2 } from '../../../fixtures/raw-files.ts';
 import { type ConvertResult, type FormatId, convert, decode, encode } from '../dist/index.js';
 
+/** These tests run in browsers and in Node. */
+export const IN_NODE = typeof window === 'undefined';
+
 export async function fixture(name: string): Promise<File> {
-  const response = await fetch(new URL(`../../../fixtures/${name}`, import.meta.url));
+  const url = new URL(`../../../fixtures/${name}`, import.meta.url);
+  if (IN_NODE) return new File([process.getBuiltinModule('node:fs').readFileSync(url)], name);
+  const response = await fetch(url);
   if (!response.ok) throw new Error(`No fixture ${name}.`);
   return new File([await response.arrayBuffer()], name);
 }
 
 /** The picture of every fixture: red grows from left to right, green from top to bottom. */
 export function gradient(width = 64, height = 48, alpha = 255): ImageData {
-  const image = new ImageData(width, height);
+  const data = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      image.data.set(
+      data.set(
         [(255 * x) / (width - 1), (255 * y) / (height - 1), 128, alpha],
         (y * width + x) * 4,
       );
     }
   }
-  return image;
+  return IN_NODE ? ({ data, width, height } as ImageData) : new ImageData(data, width, height);
 }
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48">
@@ -40,7 +45,7 @@ export const INPUTS: Partial<Record<FormatId, () => Promise<Blob>>> = {
   gif: () => encode(gradient(), 'gif'),
   jxl: () => fixture('sunset.jxl'),
   heic: () => fixture('sunset.heic'),
-  svg: async () => new Blob([SVG]),
+  ...(IN_NODE ? {} : { svg: async () => new Blob([SVG]) }),
   bmp: () => fixture('sunset.bmp'),
   ico: () => fixture('sunset.ico'),
   tiff: () => fixture('sunset.tif'),

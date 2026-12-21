@@ -1,9 +1,9 @@
 /**
- * Checks the examples with the packages as npm would receive them. Each one is built, served and
- * opened in Chromium, where it converts files that need a worker, a codec, and each plugin. Fails
+ * Checks the examples with the packages as npm would receive them. The pages are built, served
+ * and opened in Chromium, where they convert files that need a worker, a codec, and each plugin. Fails
  * on a message in the console, and on any request that leaves this machine.
  *
- * `pnpm examples:check [vite] [next] [cdn]`, after `pnpm build`. All of them by default.
+ * `pnpm examples:check [vite] [next] [cdn] [node]`, after `pnpm build`. All of them by default.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -119,13 +119,17 @@ async function serve(name: string, ...command: string[]): Promise<void> {
   }
 }
 
-async function build(name: string): Promise<void> {
+async function install(name: string): Promise<void> {
   const dir = example(name);
   // Without a lockfile, for the new tarballs to be read.
   await rm(join(dir, 'pnpm-lock.yaml'), { force: true });
   await rm(join(dir, 'node_modules'), { recursive: true, force: true });
   run(dir, 'pnpm', 'install', '--no-frozen-lockfile');
-  run(dir, 'pnpm', 'build');
+}
+
+async function build(name: string): Promise<void> {
+  await install(name);
+  run(example(name), 'pnpm', 'build');
 }
 
 const TYPES: Record<string, string> = {
@@ -182,6 +186,14 @@ const CHECKS: Record<string, () => Promise<void>> = {
     await serve('next', 'next', 'dev');
   },
   cdn: checkCdn,
+  async node() {
+    await install('node');
+    const files = FILES.map((name) => fileURLToPath(new URL(`fixtures/${name}`, ROOT)));
+    await rm(join(example('node'), 'out'), { recursive: true, force: true });
+    for (const to of ['webp', 'avif']) {
+      for (const file of files) run(example('node'), 'node', 'index.js', to, file);
+    }
+  },
 };
 
 const names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(CHECKS);

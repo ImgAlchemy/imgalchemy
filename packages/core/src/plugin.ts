@@ -18,12 +18,11 @@ export interface PageDecodeOptions {
   signal?: AbortSignal;
 }
 
-/** A picture decoded on the page, which goes to the worker as it is. */
-export interface PageDecoded {
-  bitmap: ImageBitmap;
+/** A picture decoded on the page, or an image file of another format, for the worker to read. */
+export type PageDecoded = ({ bitmap: ImageBitmap } | { input: ArrayBuffer; from: FormatId }) & {
   /** Pages in the file. */
   pages?: number;
-}
+};
 
 /** What a plugin adds to a converter: give it to `createConverter()`. */
 export interface ImgAlchemyPlugin {

@@ -10,6 +10,9 @@ export type { EngineOptions };
 /** Where a conversion is. `edit` covers the transform, the resize, hidden areas and watermark. */
 export type Step = 'read' | 'decode' | 'edit' | 'encode' | 'metadata';
 
+/** Drawn already: a bitmap in browsers, which can be transferred, pixels in Node. */
+export type Picture = ImageBitmap | Pixels;
+
 /** What is worth knowing about a conversion, besides its size. */
 export interface ConvertInfo {
   /** Pages in the input, when it has several (TIFF, PDF): one is converted. */
@@ -37,13 +40,19 @@ export interface Turn {
 export interface Edit {
   turn?: Turn;
   /** Text or logo, already drawn. Transferred to the worker. */
-  mark?: { picture: ImageBitmap; layout: MarkLayout };
+  mark?: { picture: Picture; layout: MarkLayout };
   hide?: { areas: readonly Area[]; spec: HideSpec };
 }
 
 /** What a job starts from. Buffers and bitmaps are transferred to the worker, pixels copied. */
 export type Source =
-  | { kind: 'file'; input: ArrayBuffer; from: FormatId }
+  | {
+      kind: 'file';
+      input: ArrayBuffer;
+      from: FormatId;
+      /** Of the document that this file is a page of. */
+      pages?: number;
+    }
   | {
       /** Decoded on the page. */
       kind: 'bitmap';

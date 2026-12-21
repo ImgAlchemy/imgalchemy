@@ -15,7 +15,8 @@ import {
 } from '../../../../fixtures/raw-files.ts';
 import type { Bytes } from '../metadata/bytes.ts';
 import { selectMetadata } from '../metadata/index.ts';
-import { findPreview, orient, readJpegInfo } from './raw.ts';
+import { findPreview, readJpegInfo } from './raw.ts';
+import { orient } from '../pipeline/orient.ts';
 
 const LARGE = jpegHeader(6000, 4000);
 const SMALL = jpegHeader(160, 120);

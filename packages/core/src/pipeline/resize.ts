@@ -1,14 +1,17 @@
+import { scale } from '#runtime/engine';
 import type { ConvertOptions } from '@imgalchemy/formats';
 
 import { ImgAlchemyError } from '../errors.ts';
-import { canvasFor, toCanvas } from './canvas.ts';
 import type { Pixels } from './pixels.ts';
 
 export type ResizeSpec = NonNullable<ConvertOptions['resize']>;
 
+/** Left, top, width and height. */
+export type Rectangle = [number, number, number, number];
+
 /** Source rectangle (crop) and output size of a resize, in pixels. */
 export interface ResizePlan {
-  source: [number, number, number, number];
+  source: Rectangle;
   width: number;
   height: number;
 }
@@ -62,7 +65,7 @@ export function planResize(width: number, height: number, spec: ResizeSpec): Res
   return same ? null : out;
 }
 
-/** Resizes pixels with the canvas (high-quality smoothing). Returns the input when no change. */
+/** Resizes pixels smoothly. Returns the input when no change. */
 export function resizePixels(img: Pixels, spec: ResizeSpec | undefined, maxPixels: number): Pixels {
   if (!spec) return img;
   const plan = planResize(img.width, img.height, spec);
@@ -73,11 +76,5 @@ export function resizePixels(img: Pixels, spec: ResizeSpec | undefined, maxPixel
       `Resized image too large: ${plan.width}×${plan.height}.`,
     );
   }
-  const source = toCanvas(img);
-  const { ctx } = canvasFor(plan.width, plan.height);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  const [sx, sy, sw, sh] = plan.source;
-  ctx.drawImage(source, sx, sy, sw, sh, 0, 0, plan.width, plan.height);
-  return ctx.getImageData(0, 0, plan.width, plan.height);
+  return scale(img, plan.source, plan.width, plan.height);
 }

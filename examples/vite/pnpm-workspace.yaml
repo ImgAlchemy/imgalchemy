@@ -1,0 +1,9 @@
+# A project of its own, outside the repository's workspace. It installs the tarballs made by
+# `pnpm examples:pack`, and the overrides point their dependencies on each other at them.
+overrides:
+  '@imgalchemy/core': file:../.tarballs/imgalchemy-core.tgz
+  '@imgalchemy/formats': file:../.tarballs/imgalchemy-formats.tgz
+  '@imgalchemy/heic': file:../.tarballs/imgalchemy-heic.tgz
+  '@imgalchemy/pdf': file:../.tarballs/imgalchemy-pdf.tgz
+minimumReleaseAgeExclude:
+  - '@pdfbastion/core@1.2.1'

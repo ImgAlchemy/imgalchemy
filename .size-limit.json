@@ -1,0 +1,21 @@
+[
+  {
+    "name": "@imgalchemy/core, page",
+    "path": ".size/core-page/*.js",
+    "gzip": true,
+    "limit": "8 kB"
+  },
+  {
+    "name": "@imgalchemy/core, worker without its codecs",
+    "path": ".size/core-worker/*.js",
+    "gzip": true,
+    "limit": "15 kB"
+  },
+  { "name": "imgalchemy, page", "path": ".size/page/*.js", "gzip": true, "limit": "8 kB" },
+  {
+    "name": "imgalchemy, worker without its codecs",
+    "path": ".size/worker/*.js",
+    "gzip": true,
+    "limit": "15 kB"
+  }
+]

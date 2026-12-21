@@ -1,0 +1,32 @@
+* text=auto eol=lf
+
+# image & binary fixtures
+*.jpg binary
+*.jpeg binary
+*.jfif binary
+*.png binary
+*.webp binary
+*.avif binary
+*.gif binary
+*.jxl binary
+*.heic binary
+*.heif binary
+*.bmp binary
+*.ico binary
+*.tif binary
+*.tiff binary
+*.tga binary
+*.psd binary
+*.cr2 binary
+*.cr3 binary
+*.nef binary
+*.arw binary
+*.dng binary
+*.orf binary
+*.raf binary
+*.rw2 binary
+*.pdf binary
+*.wasm binary
+*.woff binary
+*.woff2 binary
+*.zip binary

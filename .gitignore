@@ -1,0 +1,30 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# builds
+dist/
+*.tsbuildinfo
+*.tgz
+
+# tests
+coverage/
+.vitest/
+.vitest-attachments/
+__screenshots__/
+
+# logs
+*.log
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# size and example checks
+.size/
+examples/.tarballs/
+examples/*/pnpm-lock.yaml

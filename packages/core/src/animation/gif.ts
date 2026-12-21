@@ -188,7 +188,7 @@ function lzwDecode(b: Bytes, start: number, length: number): Uint16Array {
       const size = (lengths[walk] ?? 0) + (isNew ? 1 : 0);
       let to = written + size - 1;
       if (isNew) to--;
-      let first = 0;
+      let first: number;
       for (;;) {
         first = suffix[walk] ?? 0;
         if (to < length) out[to] = first;

@@ -15,13 +15,13 @@ interface Block extends Rect {
   at: number;
 }
 
-/** Reads an animated GIF; null when it has a single frame or isn't a GIF. */
-export function readGif(b: Bytes): Animation | null {
+/** Reads an animated GIF; null when it has fewer frames than that, or isn't a GIF. */
+export function readGif(b: Bytes, fewest = 2): Animation | null {
   if (b.length < 13 || String.fromCharCode(...b.subarray(0, 3)) !== 'GIF') return null;
   const u16 = (at: number) => (b[at] ?? 0) | ((b[at + 1] ?? 0) << 8);
   const width = u16(6);
   const height = u16(8);
-  if (!width || !height) return null;
+  if (!width || !height || width * height > MAX_PIXELS) return null;
   let at = 13;
   const colorTable = (packed: number): Bytes | null => {
     if (!(packed & 0x80)) return null;
@@ -86,7 +86,7 @@ export function readGif(b: Bytes): Animation | null {
       break; // 0x3b: the end, or damaged data.
     }
   }
-  if (blocks.length < 2) return null;
+  if (blocks.length < fewest) return null;
 
   async function* frames() {
     const canvas = blank(width, height);

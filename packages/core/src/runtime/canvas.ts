@@ -1,7 +1,5 @@
 import { ImgAlchemyError } from '../errors.ts';
-import type { Pixels } from './pixels.ts';
-
-/** The only place that creates canvases: a runtime without `OffscreenCanvas` replaces this file. */
+import type { Pixels } from '../pipeline/pixels.ts';
 
 export function context(canvas: OffscreenCanvas): OffscreenCanvasRenderingContext2D {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });

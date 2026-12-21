@@ -46,8 +46,16 @@ export default packageConfig({
     worker: 'src/worker/serve.ts',
     // Loaded by address from the entry: it has to be a file of its own, next to it.
     'default-worker': 'src/default-worker.ts',
+    // `#runtime/…` is one or the other: see `imports` in package.json.
+    'page-web': 'src/runtime/page-web.ts',
+    'page-node': 'src/runtime/page-node.ts',
+    'engine-web': 'src/runtime/engine-web.ts',
+    'engine-node': 'src/runtime/engine-node.ts',
   },
-  deps: { alwaysBundle: [/^(?:ag-psd|base64-js|gifenc|pako|utif2)(?:\/|$)/] },
+  deps: {
+    neverBundle: [/^#runtime\//, /^node:/],
+    alwaysBundle: [/^(?:ag-psd|base64-js|gifenc|pako|utif2)(?:\/|$)/],
+  },
   inputOptions: { resolve: { mainFields: ['module', 'main'] } },
   copy: [
     { from: WASM, to: 'dist/wasm', flatten: true },

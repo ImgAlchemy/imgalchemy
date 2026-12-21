@@ -10,6 +10,7 @@ import {
 import { createConverter as createCoreConverter } from '@imgalchemy/core';
 import {
   INPUTS,
+  IN_NODE,
   colorAt,
   convert,
   decode,
@@ -71,12 +72,10 @@ describe('convert', () => {
 
   it('hides areas and draws a watermark, which can serve again', async () => {
     const file = await encode(gradient(), 'png');
-    const canvas = new OffscreenCanvas(20, 20);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('No canvas.');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 20, 20);
-    const image = canvas.transferToImageBitmap();
+    const white = { data: new Uint8ClampedArray(20 * 20 * 4).fill(255), width: 20, height: 20 };
+    const image = IN_NODE
+      ? white
+      : await createImageBitmap(new ImageData(white.data, white.width, white.height));
     const options = {
       hide: { areas: [{ x: 0, y: 0, width: 0.25, height: 0.25 }], mode: 'cover' },
       watermark: { image, place: 'bottomRight', size: 25, margin: 0, opacity: 100 },
@@ -136,6 +135,19 @@ describe('convert', () => {
     expect((await convert(file, 'png', { resize: { width: 900 } })).width).toBe(900);
   });
 
+  it('takes the bytes of a file, and pixels of other libraries', async () => {
+    const bytes = new Uint8Array(await (await fixture('sunset.jpg')).arrayBuffer());
+    expect((await convert(bytes, 'webp')).width).toBe(64);
+    expect((await convert(bytes.buffer, 'webp')).width).toBe(64);
+    expect(bytes.length).toBeGreaterThan(0);
+    const { data, width, height } = gradient();
+    const png = await encode({ data: new Uint8Array(data), width, height }, 'png');
+    expectGradient((await decode(png)).pixels);
+    expect(await code(encode({ data: new Uint8Array(9), width, height }, 'png'))).toBe(
+      'INVALID_ARGUMENT',
+    );
+  });
+
   it('runs many conversions at once', async () => {
     const file = await fixture('sunset.jpg');
     const results = await Promise.all(Array.from({ length: 12 }, () => convert(file, 'webp')));
@@ -148,7 +160,7 @@ describe('decode and encode', () => {
     const open = INPUTS.heic;
     if (!open) throw new Error('No HEIC.');
     const image = await decode(await open(), { maxSide: 32 });
-    expect(image.pixels).toBeInstanceOf(ImageData);
+    if (!IN_NODE) expect(image.pixels).toBeInstanceOf(ImageData);
     expect(image).toMatchObject({ format: 'heic', width: 32, height: 24 });
     expectGradient(image.pixels);
     expect((await decode(await open(), { maxSide: 500 })).width).toBe(64);
@@ -170,7 +182,7 @@ describe('decode and encode', () => {
     }
   });
 
-  it('takes bitmaps and canvases, and leaves them usable', async () => {
+  it.skipIf(IN_NODE)('takes bitmaps and canvases, and leaves them usable', async () => {
     const bitmap = await createImageBitmap(gradient());
     const canvas = document.createElement('canvas');
     canvas.width = 64;
@@ -194,7 +206,9 @@ describe('errors', () => {
     expect(await code(convert((await fixture('sunset.pdf')).slice(0, 200), 'png'))).toBe(
       'CORRUPT_FILE',
     );
-    expect(await code(convert(new Blob(['<svg broken']), 'png'))).toBe('CORRUPT_FILE');
+    expect(await code(convert(new Blob(['<svg broken']), 'png'))).toBe(
+      IN_NODE ? 'UNSUPPORTED_PAIR' : 'CORRUPT_FILE',
+    );
   });
 
   it('is an AbortError when cancelled, and the next conversion works', async () => {
@@ -255,6 +269,8 @@ describe('createConverter', () => {
     await converter.convert(file, 'png', { optimize: true });
     await converter.convert(file, 'jpg', { progressive: true });
     expect(asked.map((name) => name.replace('_simd', '')).sort()).toEqual([
+      // A browser reads JPEG by itself.
+      ...(IN_NODE ? ['mozjpeg_dec.wasm'] : []),
       'mozjpeg_enc.wasm',
       'squoosh_oxipng_bg.wasm',
       'squoosh_png_bg.wasm',

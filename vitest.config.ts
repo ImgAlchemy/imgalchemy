@@ -12,11 +12,29 @@ export default defineConfig({
   test: {
     projects: [
       {
+        resolve: {
+          alias: {
+            '#runtime/page': `${import.meta.dirname}/packages/core/src/runtime/page-web.ts`,
+            '#runtime/engine': `${import.meta.dirname}/packages/core/src/runtime/engine-web.ts`,
+          },
+        },
         test: {
           name: 'unit',
           environment: 'node',
           include: ['packages/*/src/**/*.test.ts'],
           testTimeout: 15_000,
+        },
+      },
+      {
+        // The same tests, on the same files, in Node.
+        test: {
+          name: 'node',
+          root: 'packages/imgalchemy',
+          environment: 'node',
+          include: ['test/**/*.test.ts'],
+          testTimeout: 60_000,
+          // Run by Node itself, as an application would.
+          server: { deps: { external: [/\/dist\//] } },
         },
       },
       {

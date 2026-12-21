@@ -17,7 +17,10 @@ export function planConversion(
   to: FormatId,
   options: EngineOptions,
   plugins: readonly ImgAlchemyPlugin[],
+  /** Browsers only. */
+  readsSvg = true,
 ): Plan {
+  if (from === 'svg' && !readsSvg) return { can: false };
   const engine = route(from, to, options);
   if (engine === null) return { can: false };
   if (engine === 'server') return { can: 'needs-server' };

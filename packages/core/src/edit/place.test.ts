@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Placement, placeMark } from './watermark.ts';
+import { type Placement, placeMark } from './place.ts';
 import { PLACES } from './settings.ts';
 
 const LAYOUT = { place: 'bottomRight', size: 25, margin: 5, opacity: 50, rotation: 0 } as const;

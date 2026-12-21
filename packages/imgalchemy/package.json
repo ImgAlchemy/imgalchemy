@@ -1,7 +1,7 @@
 {
   "name": "imgalchemy",
   "version": "0.1.0",
-  "description": "Convert images in the browser with one function: HEIC, PDF, RAW, PSD, TIFF, AVIF, WebP, JPEG, PNG, GIF and more. No server.",
+  "description": "Convert images in the browser and in Node.js with one function: HEIC, PDF, RAW, PSD, TIFF, AVIF, WebP, JPEG, PNG, GIF and more. No server.",
   "license": "MIT",
   "author": "Ibrahim Haouari",
   "keywords": [
@@ -41,6 +41,12 @@
     },
     "./package.json": "./package.json"
   },
+  "imports": {
+    "#start-worker": {
+      "node": "./dist/start-node.js",
+      "default": "./dist/start-web.js"
+    }
+  },
   "types": "./dist/index.d.ts",
   "files": [
     "dist"
@@ -58,6 +64,7 @@
     "@imgalchemy/pdf": "workspace:*"
   },
   "devDependencies": {
-    "@imgalchemy/config": "workspace:*"
+    "@imgalchemy/config": "workspace:*",
+    "@types/node": "24.19.4"
   }
 }

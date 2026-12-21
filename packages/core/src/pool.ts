@@ -1,7 +1,9 @@
+import { connect } from '#runtime/page';
 import { type Remote, proxy, transfer, wrap } from 'comlink';
 
 import type { WasmSettings } from './codecs/wasm.ts';
 import { ImgAlchemyError, abortError } from './errors.ts';
+import type { Connection, StartedWorker } from './runtime/types.ts';
 import type { Job, JobResult, Step } from './types.ts';
 import type { WorkerApi } from './worker/serve.ts';
 
@@ -25,7 +27,7 @@ interface Task {
 }
 
 interface Slot {
-  worker: Worker;
+  worker: Connection;
   api: Remote<WorkerApi>;
   ready: boolean;
   task: Task | null;
@@ -39,7 +41,7 @@ function transferables({ source, edit }: Job): Transferable[] {
     list.push(source.bitmap);
     if (source.metadataSource) list.push(source.metadataSource);
   }
-  if (edit?.mark) list.push(edit.mark.picture);
+  if (edit?.mark && !('data' in edit.mark.picture)) list.push(edit.mark.picture);
   return list;
 }
 
@@ -53,7 +55,7 @@ export class WorkerPool {
   private readonly queue: Task[] = [];
 
   constructor(
-    private readonly spawn: () => Worker,
+    private readonly spawn: () => StartedWorker,
     private readonly settings: () => PoolSettings,
     private readonly wasm: () => WasmSettings = () => ({}),
   ) {}
@@ -107,7 +109,7 @@ export class WorkerPool {
 
   private stop(slot: Slot): void {
     clearTimeout(slot.timer);
-    slot.worker.terminate();
+    slot.worker.stop();
     const index = this.slots.indexOf(slot);
     if (index !== -1) this.slots.splice(index, 1);
   }
@@ -129,14 +131,14 @@ export class WorkerPool {
   }
 
   private open(): boolean {
-    let worker: Worker;
+    let worker: Connection;
     try {
-      worker = this.spawn();
+      worker = connect(this.spawn());
     } catch (error) {
       this.unavailable(error);
       return false;
     }
-    const slot: Slot = { worker, api: wrap<WorkerApi>(worker), ready: false, task: null };
+    const slot: Slot = { worker, api: wrap<WorkerApi>(worker.endpoint), ready: false, task: null };
     this.slots.push(slot);
     const fail = (cause: unknown) => {
       if (!this.slots.includes(slot)) return;
@@ -147,17 +149,12 @@ export class WorkerPool {
       task?.settle({ error: new ImgAlchemyError('INTERNAL', message, { cause }) });
       this.pump();
     };
-    worker.addEventListener('error', (event) => {
-      event.preventDefault();
-      fail(new Error(event.message || 'The worker script failed to load.'));
-    });
+    worker.onFailure(fail);
     slot.timer = setTimeout(
       () => fail(new Error('The worker did not start in time.')),
       this.settings().startTimeoutMs ?? 30_000,
     );
-    const { baseUrl, resolve } = this.wasm();
-    // Comlink carries functions as arguments only, not inside an object.
-    slot.api.init(baseUrl, resolve && proxy(resolve)).then(() => {
+    slot.api.init().then(() => {
       clearTimeout(slot.timer);
       slot.ready = true;
       this.pump();
@@ -177,7 +174,9 @@ export class WorkerPool {
   private start(slot: Slot, task: Task): void {
     clearTimeout(slot.timer);
     slot.task = task;
+    slot.worker.hold(true);
     const { job, onStep } = task;
+    const { baseUrl, resolve } = this.wasm();
     const done = (end: Parameters<Task['settle']>[0]) => {
       if (slot.task !== task || !this.slots.includes(slot)) return;
       slot.task = null;
@@ -185,21 +184,31 @@ export class WorkerPool {
       this.pump();
       if (!slot.task) this.rest(slot);
     };
-    slot.api.run(transfer(job, transferables(job)), onStep && proxy(onStep)).then(
-      (response) => {
-        if (response.ok) return done({ result: response.result });
-        const { code, message } = response.error;
-        done({ error: new ImgAlchemyError(code, message) });
-      },
-      (cause: unknown) => {
-        const message = cause instanceof Error ? cause.message : String(cause);
-        done({ error: new ImgAlchemyError('INTERNAL', message, { cause }) });
-      },
-    );
+    slot.api
+      .run(
+        transfer(job, transferables(job)),
+        baseUrl,
+        resolve && proxy(resolve),
+        onStep && proxy(onStep),
+      )
+      .then(
+        (response) => {
+          if (response.ok) return done({ result: response.result });
+          const { code, message } = response.error;
+          done({ error: new ImgAlchemyError(code, message) });
+        },
+        (cause: unknown) => {
+          const message = cause instanceof Error ? cause.message : String(cause);
+          done({ error: new ImgAlchemyError('INTERNAL', message, { cause }) });
+        },
+      );
   }
 
   private rest(slot: Slot): void {
     clearTimeout(slot.timer);
     slot.timer = setTimeout(() => this.stop(slot), this.settings().idleTimeoutMs);
+    slot.worker.hold(false);
+    // Neither does the timer keep a Node process from ending.
+    (slot.timer as { unref?: () => void }).unref?.();
   }
 }

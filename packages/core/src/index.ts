@@ -6,6 +6,8 @@ export {
   type ConvertResult,
   type DecodeResult,
   type EncodeSource,
+  type ImageInput,
+  type PixelSource,
   createConverter,
   outputName,
 } from './converter.ts';
@@ -39,6 +41,7 @@ export type {
   PageDecoded,
   WorkerPlugin,
 } from './plugin.ts';
+export type { NodeWorker, StartedWorker } from './runtime/types.ts';
 export type { ConvertInfo, Step } from './types.ts';
 export { type FormatId, detect, isFormatId } from '@imgalchemy/formats';
 

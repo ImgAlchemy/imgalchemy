@@ -1,7 +1,7 @@
 {
   "name": "@imgalchemy/core",
   "version": "0.1.0",
-  "description": "Convert images in the browser: JPEG, PNG, WebP, AVIF, GIF, ICO, BMP, PDF, and reading TIFF, PSD, RAW, JPEG XL, SVG.",
+  "description": "Convert images in the browser and in Node.js: JPEG, PNG, WebP, AVIF, GIF, ICO, BMP, PDF, and reading TIFF, PSD, RAW, JPEG XL, SVG.",
   "license": "MIT",
   "author": "Ibrahim Haouari",
   "keywords": [
@@ -39,6 +39,16 @@
     },
     "./wasm/*": "./dist/wasm/*",
     "./package.json": "./package.json"
+  },
+  "imports": {
+    "#runtime/page": {
+      "node": "./dist/page-node.js",
+      "default": "./dist/page-web.js"
+    },
+    "#runtime/engine": {
+      "node": "./dist/engine-node.js",
+      "default": "./dist/engine-web.js"
+    }
   },
   "types": "./dist/index.d.ts",
   "files": [

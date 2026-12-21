@@ -1,8 +1,9 @@
+import { drawMark } from '#runtime/engine';
+
 import type { Pixels } from '../pipeline/pixels.ts';
 import type { Edit } from '../types.ts';
 import { hideAreas } from './hide.ts';
 import { turnPixels } from './turn.ts';
-import { markPixels } from './watermark.ts';
 
 /** Changes made to a picture, and to every frame of an animation, around its resizing. */
 export interface Editor {
@@ -17,6 +18,6 @@ export const editor = ({ turn, mark, hide }: Edit): Editor => ({
   after: (img) => {
     // Hidden first: a mark over a hidden area stays sharp.
     const hidden = hide ? hideAreas(img, hide.areas, hide.spec) : img;
-    return mark ? markPixels(hidden, mark.picture, mark.layout) : hidden;
+    return mark ? drawMark(hidden, mark.picture, mark.layout) : hidden;
   },
 });

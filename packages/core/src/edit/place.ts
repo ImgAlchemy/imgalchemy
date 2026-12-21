@@ -1,6 +1,4 @@
-import { canvasFor, context, toCanvas } from '../pipeline/canvas.ts';
 import { type MarkLayout, PLACES } from './settings.ts';
-import type { Pixels } from '../pipeline/pixels.ts';
 
 export interface Placement {
   width: number;
@@ -68,49 +66,4 @@ export function placeMark(
     angle,
     centers: [{ x: at(index % 3, width, halfW), y: at(Math.floor(index / 3), height, halfH) }],
   };
-}
-
-type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-
-/** Halves a large mark until it is close to its final size: shrunk at once, it looks jagged. */
-function shrink(mark: ImageBitmap, width: number): ImageBitmap | OffscreenCanvas {
-  let current: ImageBitmap | OffscreenCanvas = mark;
-  while (current.width > 2 * width && current.width > 2 && current.height > 2) {
-    const { canvas: next, ctx }: ReturnType<typeof canvasFor> = canvasFor(
-      Math.ceil(current.width / 2),
-      Math.ceil(current.height / 2),
-    );
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(current, 0, 0, next.width, next.height);
-    current = next;
-  }
-  return current;
-}
-
-/** Draws the mark over the picture of a canvas (also useful to preview it on a page). */
-export function drawMark(
-  ctx: Context,
-  width: number,
-  height: number,
-  mark: ImageBitmap,
-  layout: MarkLayout,
-): void {
-  const placed = placeMark(width, height, mark.width / mark.height, layout);
-  const picture = shrink(mark, placed.width);
-  ctx.save();
-  ctx.globalAlpha = layout.opacity / 100;
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  for (const { x, y } of placed.centers) {
-    ctx.setTransform(1, 0, 0, 1, x, y);
-    ctx.rotate(placed.angle);
-    ctx.drawImage(picture, -placed.width / 2, -placed.height / 2, placed.width, placed.height);
-  }
-  ctx.restore();
-}
-
-export function markPixels(img: Pixels, mark: ImageBitmap, layout: MarkLayout): Pixels {
-  const ctx = context(toCanvas(img));
-  drawMark(ctx, img.width, img.height, mark, layout);
-  return ctx.getImageData(0, 0, img.width, img.height);
 }

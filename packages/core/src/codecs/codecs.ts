@@ -83,7 +83,8 @@ export async function decode(
 ): Promise<Decoded> {
   if (from === 'tiff') {
     try {
-      return await decodeTiff(input, MAX_PIXELS, page);
+      const { pixels, pages } = await decodeTiff(input, MAX_PIXELS, page);
+      return { pixels: await inSrgb(pixels, input, from), pages };
     } catch (error) {
       if (!isImgAlchemyError(error, 'CORRUPT_FILE')) throw error;
       // e.g. a compression utif2 doesn't know: Safari may still read it.
@@ -92,7 +93,7 @@ export async function decode(
   }
   if (from === 'psd') {
     const { decodePsd } = await import('./psd.ts');
-    return { pixels: await decodePsd(input, MAX_PIXELS) };
+    return { pixels: await inSrgb(await decodePsd(input, MAX_PIXELS), input, from) };
   }
   if (from === 'raw') {
     const { findPreview } = await import('./raw.ts');
@@ -107,7 +108,10 @@ export async function decode(
   } catch (error) {
     if (!isImgAlchemyError(error, 'CORRUPT_FILE')) throw error;
     const plugin = plugins[from];
-    if (plugin) return { pixels: await plugin(input, { maxPixels: MAX_PIXELS }) };
+    if (plugin) {
+      const pixels = await plugin(input, { maxPixels: MAX_PIXELS });
+      return { pixels: await inSrgb(pixels, input, from) };
+    }
     if (PLUGIN_FORMATS.has(from)) {
       throw new ImgAlchemyError('NEEDS_PLUGIN', `Reading ${from} needs @imgalchemy/${from}.`);
     }
@@ -116,8 +120,14 @@ export async function decode(
       return null;
     });
     if (!pixels) throw new ImgAlchemyError('CORRUPT_FILE', `Could not decode this ${from} file.`);
-    return { pixels };
+    return { pixels: await inSrgb(pixels, input, from) };
   }
+}
+
+/** Browsers bring the colors of a file to sRGB by themselves, the other decoders don't. */
+async function inSrgb(pixels: Pixels, input: ArrayBuffer, from: FormatId): Promise<Pixels> {
+  const { toSrgb } = await import('./color.ts');
+  return toSrgb(pixels, input, from);
 }
 
 async function readNative(input: ArrayBuffer, from: FormatId): Promise<Pixels> {

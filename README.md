@@ -66,7 +66,6 @@ await writeFile('photo.webp', blob.stream());
 
 - SVG files are not read: they need a browser to draw them.
 - Pixels, for `encode()` and watermarks, are `{ data, width, height }` objects in RGBA.
-- Colors are taken as sRGB: the color profile inside a file is ignored.
 - If your server code goes through a bundler, leave the library out of it. With Next.js:
   `serverExternalPackages: ['imgalchemy', '@imgalchemy/core']`.
 
@@ -114,6 +113,12 @@ import { outputName } from 'imgalchemy';
 
 outputName('photo.heic', 'webp'); // 'photo.webp'
 ```
+
+### Colors
+
+Everything comes out in sRGB. Photos in Display P3 (iPhones and others) or Adobe RGB are converted; colors
+that sRGB can't show become the closest ones. In Node.js, and for the formats that browsers don't
+read, profiles made for printers are ignored.
 
 ### Pixels
 

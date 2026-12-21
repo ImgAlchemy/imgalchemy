@@ -51,7 +51,13 @@ export default defineConfig({
             headless: true,
             provider: playwright(),
             screenshotFailures: false,
-            instances: browsers.map((browser) => ({ browser })),
+            instances: browsers.map((browser) => ({
+              browser,
+              // Playwright turns off the color profiles of images: back to what Firefox does.
+              provider: playwright({
+                launchOptions: { firefoxUserPrefs: { 'gfx.color_management.mode': 2 } },
+              }),
+            })),
           },
         },
       },

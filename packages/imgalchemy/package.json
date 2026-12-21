@@ -1,0 +1,63 @@
+{
+  "name": "imgalchemy",
+  "version": "0.1.0",
+  "description": "Convert images in the browser with one function: HEIC, PDF, RAW, PSD, TIFF, AVIF, WebP, JPEG, PNG, GIF and more. No server.",
+  "license": "MIT",
+  "author": "Ibrahim Haouari",
+  "keywords": [
+    "image",
+    "convert",
+    "converter",
+    "heic",
+    "webp",
+    "avif",
+    "jpeg",
+    "png",
+    "gif",
+    "pdf",
+    "wasm",
+    "browser",
+    "privacy"
+  ],
+  "homepage": "https://github.com/ImgAlchemy/imgalchemy#readme",
+  "bugs": "https://github.com/ImgAlchemy/imgalchemy/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ImgAlchemy/imgalchemy.git",
+    "directory": "packages/imgalchemy"
+  },
+  "type": "module",
+  "sideEffects": [
+    "./dist/worker.js"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@imgalchemy/core": "workspace:*",
+    "@imgalchemy/heic": "workspace:*",
+    "@imgalchemy/pdf": "workspace:*"
+  },
+  "devDependencies": {
+    "@imgalchemy/config": "workspace:*"
+  }
+}

@@ -1,5 +1,7 @@
 import type { ConvertOptions } from '@imgalchemy/formats';
 
+import type { ResizeOptions } from '../options.ts';
+
 export type ResizeSpec = NonNullable<ConvertOptions['resize']>;
 
 /** Left, top, width and height. */
@@ -59,4 +61,18 @@ export function planResize(width: number, height: number, spec: ResizeSpec): Res
   const same =
     out.width === width && out.height === height && out.source.every((v, i) => v === full[i]);
   return same ? null : out;
+}
+
+/** The size of an image of this size after a `resize`. */
+export function resizedSize(
+  width: number,
+  height: number,
+  resize: ResizeOptions,
+): { width: number; height: number } {
+  const plan = planResize(width, height, {
+    fit: 'inside',
+    withoutEnlargement: false,
+    ...resize,
+  });
+  return { width: plan?.width ?? width, height: plan?.height ?? height };
 }

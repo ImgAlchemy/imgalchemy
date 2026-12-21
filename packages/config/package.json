@@ -9,7 +9,7 @@
     "./tsdown": "./tsdown.ts"
   },
   "dependencies": {
-    "@eslint/js": "9.39.5",
+    "@eslint/js": "10.0.1",
     "eslint-config-prettier": "10.1.9",
     "globals": "17.14.0",
     "typescript-eslint": "8.74.0"

@@ -1,0 +1,47 @@
+{
+  "name": "@imgalchemy/cdn",
+  "version": "0.1.0",
+  "description": "imgalchemy ready to be loaded from a CDN by a page without a bundler.",
+  "license": "MIT",
+  "author": "Ibrahim Haouari",
+  "keywords": [
+    "image",
+    "convert",
+    "cdn",
+    "heic",
+    "webp",
+    "avif",
+    "browser"
+  ],
+  "homepage": "https://github.com/ImgAlchemy/imgalchemy#readme",
+  "bugs": "https://github.com/ImgAlchemy/imgalchemy/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ImgAlchemy/imgalchemy.git",
+    "directory": "packages/cdn"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js",
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "jsdelivr": "./dist/index.js",
+  "unpkg": "./dist/index.js",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@imgalchemy/config": "workspace:*",
+    "@types/node": "24.19.4",
+    "imgalchemy": "workspace:*",
+    "vite": "8.4.4"
+  }
+}

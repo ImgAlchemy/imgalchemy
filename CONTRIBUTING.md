@@ -21,8 +21,9 @@ pnpm exec playwright install chromium
 pnpm build && pnpm test
 ```
 
-The browser tests read `dist/`: build again after a change. `BROWSERS=chromium,firefox,webkit pnpm
-test:browser` runs them in the three engines.
+The tests of `packages/imgalchemy` read `dist/`: build again after a change. They run in Node.js
+(`pnpm test:node`) and in browsers; `BROWSERS=chromium,firefox,webkit pnpm test:browser` takes the
+three engines.
 
 ## Make a change
 

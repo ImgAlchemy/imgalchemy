@@ -54,8 +54,8 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Unit tests
-        run: pnpm test:unit
+      - name: Unit tests, and tests in Node.js
+        run: pnpm test:unit && pnpm test:node
 
       - name: Install the browsers
         run: pnpm exec playwright install --with-deps chromium firefox
@@ -71,5 +71,5 @@ jobs:
       - name: Packages (publint, types)
         run: pnpm packages:check
 
-      - name: Examples (Vite, Next.js, CDN)
+      - name: Examples (Vite, Next.js, CDN, Node.js)
         run: pnpm examples:check

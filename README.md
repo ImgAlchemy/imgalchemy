@@ -1,6 +1,6 @@
 # ImgAlchemy
 
-Convert images in the browser with one function. No server, no upload.
+Convert images with one function, in the browser and in Node.js. No server, no upload.
 
 - **Reads** JPEG, PNG, WebP, AVIF, GIF, JPEG XL, HEIC, SVG, BMP, ICO, TIFF, PSD, camera RAW and PDF
 - **Writes** JPEG, PNG, WebP, AVIF, GIF, BMP, ICO and PDF
@@ -20,7 +20,7 @@ import { convert } from 'imgalchemy';
 const { blob, width, height } = await convert(file, 'webp', { quality: 80 });
 ```
 
-`file` is a `File` or a `Blob`. Its format is detected from its content, not from its name.
+`file` is a `File`, a `Blob`, or the bytes of a file. Its format is detected from its content, not from its name.
 
 ## Set up your bundler
 
@@ -49,7 +49,26 @@ With **Next.js** and Turbopack, there is nothing to set. Call the library from a
 ```
 
 [`examples/`](examples) has a complete project for each: [Vite](examples/vite),
-[Next.js](examples/next) and [CDN](examples/cdn). They are built and tested with every change.
+[Next.js](examples/next), [CDN](examples/cdn) and [Node.js](examples/node). They are built and tested with every change.
+
+## Node.js
+
+The same functions, in worker threads, with WebAssembly codecs only: no native module to compile
+or to download. Node.js 22.12 or later.
+
+```ts
+import { readFile, writeFile } from 'node:fs/promises';
+import { convert } from 'imgalchemy';
+
+const { blob } = await convert(await readFile('photo.heic'), 'webp');
+await writeFile('photo.webp', blob.stream());
+```
+
+- SVG files are not read: they need a browser to draw them.
+- Pixels, for `encode()` and watermarks, are `{ data, width, height }` objects in RGBA.
+- Colors are taken as sRGB: the color profile inside a file is ignored.
+- If your server code goes through a bundler, leave the library out of it. With Next.js:
+  `serverExternalPackages: ['imgalchemy', '@imgalchemy/core']`.
 
 ## Usage
 
@@ -102,7 +121,7 @@ outputName('photo.heic', 'webp'); // 'photo.webp'
 import { decode, encode } from 'imgalchemy';
 
 const { pixels } = await decode(file, { maxSide: 1024 }); // ImageData, from any input format
-const blob = await encode(canvas, 'avif', { quality: 60 }); // ImageData, ImageBitmap or canvas
+const blob = await encode(canvas, 'avif', { quality: 60 }); // pixels, ImageBitmap or canvas
 ```
 
 ### What can be converted
@@ -203,7 +222,7 @@ const converter = createConverter({
 - **RAW**: gives the JPEG preview that the camera put in the file, not a development of the sensor
   data.
 - **PSD**: gives the flattened image. **JPEG XL** and **AVIF** animations: the first frame.
-- Browsers only for now. Tested in Chromium, Firefox and WebKit.
+- Tested in Chromium, Firefox, WebKit and Node.js 24.
 - The API can still change before 1.0. Changes are in the [changelog](packages/imgalchemy/CHANGELOG.md).
 
 ## License

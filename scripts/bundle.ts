@@ -16,6 +16,7 @@ const ENTRIES = {
   'core-worker': 'packages/core/dist/worker.js',
   page: 'packages/imgalchemy/dist/index.js',
   worker: 'packages/imgalchemy/dist/worker.js',
+  tools: 'packages/imgalchemy/dist/tools.js',
 };
 
 const path = (relative: string): string => fileURLToPath(new URL(relative, ROOT));

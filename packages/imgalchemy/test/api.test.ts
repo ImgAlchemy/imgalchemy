@@ -7,6 +7,7 @@ import {
   isImgAlchemyError,
   pdf,
 } from '../dist/index.js';
+import * as tools from '../dist/tools.js';
 import { createConverter as createCoreConverter } from '@imgalchemy/core';
 import {
   INPUTS,
@@ -104,6 +105,38 @@ describe('convert', () => {
       expect(colorAt(pixels, 0.1, 0.1)).toEqual([0, 0, 0, 255]);
       expect(colorAt(pixels, 0.9, 0.9)).toEqual([255, 255, 255, 255]);
     }
+  });
+
+  it.skipIf(IN_NODE)('shows a watermark and hidden areas as they will be', async () => {
+    const file = await encode(gradient(), 'png');
+    const image = await createImageBitmap(new ImageData(gradient(20, 10).data, 20, 10));
+    const areas = [{ x: 0.1, y: 0.1, width: 0.5, height: 0.5 }];
+    const layout = { ...tools.DEFAULT_MARK, place: 'tiled', rotation: 30 } as const;
+    const made = await readBack(
+      await convert(file, 'png', {
+        hide: { areas, ...tools.DEFAULT_HIDE },
+        watermark: { image, ...layout },
+      }),
+    );
+    const preview = gradient();
+    tools.hideAreas(preview, areas, tools.DEFAULT_HIDE);
+    const ctx = new OffscreenCanvas(64, 48).getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('No canvas.');
+    ctx.putImageData(preview, 0, 0);
+    tools.drawWatermark(ctx, 64, 48, image, layout);
+    const shown = ctx.getImageData(0, 0, 64, 48).data;
+    expect(shown.every((value, i) => Math.abs(value - (made.data[i] ?? 0)) <= 2)).toBe(true);
+  });
+
+  it('joins the PDF files it made', async () => {
+    const page = async (name: string) =>
+      new Uint8Array(await (await convert(await fixture(name), 'pdf')).blob.arrayBuffer());
+    const files = [await page('sunset.jpg'), await page('sunset.bmp')];
+    const merged = tools.mergePdfs(files);
+    if (!merged) throw new Error('Not joined.');
+    const { info } = await decode(merged as Uint8Array<ArrayBuffer>, { page: 2 });
+    expect(info.pages).toBe(2);
+    expect(tools.mergePdfs([new TextEncoder().encode('%PDF-1.7')])).toBeNull();
   });
 
   it('refuses a watermark whose pixels are not RGBA', async () => {

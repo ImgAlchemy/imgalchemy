@@ -44,6 +44,7 @@ export default packageConfig({
   entry: {
     index: 'src/index.ts',
     worker: 'src/worker/serve.ts',
+    tools: 'src/tools.ts',
     // Loaded by address from the entry: it has to be a file of its own, next to it.
     'default-worker': 'src/default-worker.ts',
     // `#runtime/…` is one or the other: see `imports` in package.json.

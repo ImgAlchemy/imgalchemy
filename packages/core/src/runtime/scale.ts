@@ -1,5 +1,5 @@
 import type { Pixels } from '../pipeline/pixels.ts';
-import type { Rectangle } from '../pipeline/resize.ts';
+import type { Rectangle } from '../pipeline/plan.ts';
 
 /** Resizing without a canvas: Lanczos, on colors multiplied by their alpha. */
 

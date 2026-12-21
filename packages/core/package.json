@@ -37,6 +37,10 @@
       "types": "./dist/worker.d.ts",
       "default": "./dist/worker.js"
     },
+    "./tools": {
+      "types": "./dist/tools.d.ts",
+      "default": "./dist/tools.js"
+    },
     "./wasm/*": "./dist/wasm/*",
     "./package.json": "./package.json"
   },

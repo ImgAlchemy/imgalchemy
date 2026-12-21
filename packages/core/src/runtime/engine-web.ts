@@ -2,10 +2,10 @@ import type { Endpoint } from 'comlink';
 import { type FormatId, getFormat } from '@imgalchemy/formats';
 
 import type { WasmAsset } from '../codecs/wasm.ts';
-import { placeMark } from '../edit/place.ts';
+import { drawWatermark } from '../edit/draw.ts';
 import type { MarkLayout } from '../edit/settings.ts';
 import type { Pixels } from '../pipeline/pixels.ts';
-import type { Rectangle } from '../pipeline/resize.ts';
+import type { Rectangle } from '../pipeline/plan.ts';
 import type { Picture } from '../types.ts';
 import { canvasFor, context, toCanvas } from './canvas.ts';
 
@@ -65,32 +65,8 @@ export function scale(img: Pixels, [x, y, w, h]: Rectangle, width: number, heigh
   return ctx.getImageData(0, 0, width, height);
 }
 
-/** Halves a large mark until it is close to its final size: shrunk at once, it looks jagged. */
-function shrink(mark: ImageBitmap | OffscreenCanvas, width: number) {
-  let current = mark;
-  while (current.width > 2 * width && current.width > 2 && current.height > 2) {
-    const { canvas: next, ctx }: ReturnType<typeof canvasFor> = canvasFor(
-      Math.ceil(current.width / 2),
-      Math.ceil(current.height / 2),
-    );
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(current, 0, 0, next.width, next.height);
-    current = next;
-  }
-  return current;
-}
-
 export function drawMark(img: Pixels, mark: Picture, layout: MarkLayout): Pixels {
   const ctx = context(toCanvas(img));
-  const placed = placeMark(img.width, img.height, mark.width / mark.height, layout);
-  const picture = shrink('data' in mark ? toCanvas(mark) : mark, placed.width);
-  ctx.globalAlpha = layout.opacity / 100;
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  for (const { x, y } of placed.centers) {
-    ctx.setTransform(1, 0, 0, 1, x, y);
-    ctx.rotate(placed.angle);
-    ctx.drawImage(picture, -placed.width / 2, -placed.height / 2, placed.width, placed.height);
-  }
+  drawWatermark(ctx, img.width, img.height, 'data' in mark ? toCanvas(mark) : mark, layout);
   return ctx.getImageData(0, 0, img.width, img.height);
 }

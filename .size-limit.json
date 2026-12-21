@@ -1,4 +1,5 @@
 [
+  { "name": "imgalchemy/tools", "path": ".size/tools/*.js", "gzip": true, "limit": "5 kB" },
   {
     "name": "@imgalchemy/core, page",
     "path": ".size/core-page/*.js",

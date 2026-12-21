@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type ResizeSpec, planResize as plan } from './resize.ts';
+import { type ResizeSpec, planResize as plan } from './plan.ts';
 
 /** Enlarging is allowed unless a test says otherwise. */
 const planResize = (

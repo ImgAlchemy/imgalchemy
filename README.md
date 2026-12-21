@@ -129,6 +129,20 @@ const { pixels } = await decode(file, { maxSide: 1024 }); // ImageData, from any
 const blob = await encode(canvas, 'avif', { quality: 60 }); // pixels, ImageBitmap or canvas
 ```
 
+### Previews
+
+`imgalchemy/tools` is for the interface of an application: it draws and computes on the page what
+a conversion will do, without converting. About 4 kB, no codec.
+
+```ts
+import { drawWatermark, hideAreas, mayBeAnimated, mergePdfs, resizedSize } from 'imgalchemy/tools';
+
+resizedSize(4032, 3024, { width: 1200 }); // { width: 1200, height: 900 }
+drawWatermark(ctx, canvas.width, canvas.height, logo, layout); // as `watermark` places it
+hideAreas(imageData, areas, { mode: 'blur', strength: 60 }); // changes the pixels in place
+mergePdfs([first, second]); // one PDF from several that `convert()` made
+```
+
 ### What can be converted
 
 ```ts

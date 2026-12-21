@@ -1,0 +1,52 @@
+{
+  "name": "@imgalchemy/pdf",
+  "version": "0.1.0",
+  "description": "PDF reading for @imgalchemy/core: pages to images, on the device.",
+  "license": "MIT",
+  "author": "Ibrahim Haouari",
+  "keywords": [
+    "image",
+    "pdf",
+    "pdf-to-image",
+    "convert",
+    "pdfium",
+    "browser"
+  ],
+  "homepage": "https://github.com/ImgAlchemy/imgalchemy#readme",
+  "bugs": "https://github.com/ImgAlchemy/imgalchemy/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ImgAlchemy/imgalchemy.git",
+    "directory": "packages/pdf"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@pdfbastion/core": "^1.2.1"
+  },
+  "peerDependencies": {
+    "@imgalchemy/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@imgalchemy/config": "workspace:*",
+    "@imgalchemy/core": "workspace:*"
+  }
+}

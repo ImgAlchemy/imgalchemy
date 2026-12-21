@@ -1,0 +1,4 @@
+{
+  "extends": "@imgalchemy/config/tsconfig.base.json",
+  "include": ["src", "tsdown.config.ts"]
+}

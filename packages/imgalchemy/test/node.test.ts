@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { canConvert, createConverter } from '../dist/index.js';
-import { IN_NODE, colorAt, expectGradient, fixture, readBack } from './helpers.ts';
+import { canConvert, createConverter, isImgAlchemyError } from '../dist/index.js';
+import { INPUTS, IN_NODE, colorAt, expectGradient, fixture, readBack } from './helpers.ts';
 
 /** Runs a script in a process of its own. */
 function run(script: string): Promise<{ code: number | null; output: string; ms: number }> {
@@ -66,6 +66,32 @@ describe.runIf(IN_NODE)('in Node', () => {
     const converter = createConverter({ assetsBase });
     expectGradient(await readBack(await converter.convert(await fixture('sunset.jpg'), 'png')));
     converter.destroy();
+  });
+
+  it('never hangs nor fails without a reason on damaged files', async () => {
+    let seed = 7;
+    const random = (max: number) => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return Math.floor((seed / 0x80000000) * max);
+    };
+    const converter = createConverter();
+    const wrong: string[] = [];
+    for (const [name, open] of Object.entries(INPUTS)) {
+      const file = new Uint8Array(await (await open()).arrayBuffer());
+      await Promise.all(
+        Array.from({ length: 12 }, async (_, i) => {
+          const damaged = i % 3 === 0 ? file.slice(0, random(file.length)) : file.slice();
+          for (let n = 0; n < i % 3; n++) damaged[random(damaged.length)] = random(256);
+          await converter.convert(damaged, 'png', { metadata: 'all' }).catch((error: unknown) => {
+            if (!isImgAlchemyError(error) || error.code === 'INTERNAL') {
+              wrong.push(`${name} ${i}: ${String(error)}`);
+            }
+          });
+        }),
+      );
+    }
+    converter.destroy();
+    expect(wrong).toEqual([]);
   });
 
   it('says that SVG needs a browser', () => {

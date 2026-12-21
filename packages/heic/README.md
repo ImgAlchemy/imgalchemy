@@ -1,6 +1,6 @@
 # @imgalchemy/heic
 
-Reads HEIC and HEIF images in every browser, for
+Reads HEIC and HEIF images in every browser and in Node.js, for
 [`@imgalchemy/core`](https://github.com/ImgAlchemy/imgalchemy#readme). The `imgalchemy` package
 already has it.
 
@@ -26,6 +26,9 @@ const converter = createConverter({
 });
 const { blob } = await converter.convert(file, 'jpg');
 ```
+
+In Node.js the worker is a `Worker` from `node:worker_threads`, on a JavaScript file. To do without
+a worker, on the main thread: `createConverter({ plugins: [heic()], workers: 0 })`.
 
 The decoder (about 720 kB compressed) is downloaded with the first HEIC image. Safari reads HEIC by
 itself and doesn't need it.

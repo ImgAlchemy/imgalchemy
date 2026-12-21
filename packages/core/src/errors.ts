@@ -6,6 +6,7 @@ export const ERROR_CODES = [
   'CORRUPT_FILE',
   /** Unknown input, or a pair of formats that can't be converted anywhere. */
   'UNSUPPORTED_PAIR',
+  /** For a browser, or for the output format: a WebP image has 16383 pixels a side at most. */
   'TOO_MANY_PIXELS',
   /** Too many frames for their size. */
   'ANIMATION_TOO_LARGE',

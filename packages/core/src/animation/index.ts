@@ -6,6 +6,7 @@ import { ImgAlchemyError } from '../errors.ts';
 import type { EngineOptions } from '../types.ts';
 import type { Pixels } from '../pipeline/pixels.ts';
 import { colorSteps } from '../codecs/gif.ts';
+import { checkSides } from '../codecs/limits.ts';
 import { resizePixels } from '../pipeline/resize.ts';
 import { MIN_QUALITY, encodeToSize } from '../codecs/target-size.ts';
 import { ApngWriter, readApng } from './apng.ts';
@@ -147,6 +148,7 @@ export async function encodeAnimation(
       for await (const frame of prepare(animation, timing, options.resize, maxPixels, edit)) {
         written++;
         size = { width: frame.width, height: frame.height };
+        checkSides(to, size.width, size.height);
         yield frame;
       }
     };

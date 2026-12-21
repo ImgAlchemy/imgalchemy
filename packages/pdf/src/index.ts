@@ -23,6 +23,7 @@ export const pdf = ({ dpi = DEFAULT_DPI }: PdfOptions = {}): ImgAlchemyPlugin =>
         const document = bastion.pdf(file);
         const { pageCount, pages } = await document.info({ signal });
         const size = pages[page - 1];
+        if (pageCount === 0) throw new ImgAlchemyError('CORRUPT_FILE', 'No page in this file.');
         if (!size) {
           throw new ImgAlchemyError('INVALID_ARGUMENT', `This file has ${pageCount} page(s).`);
         }

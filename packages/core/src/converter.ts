@@ -24,6 +24,7 @@ import { detectFormat, openSource } from './page/source.ts';
 import type { Pixels } from './pipeline/pixels.ts';
 import type { ImgAlchemyPlugin } from './plugin.ts';
 import type { WorkerPool } from './pool.ts';
+import { type PixelSource, toRgba } from './page/rgba.ts';
 import type { StartedWorker } from './runtime/types.ts';
 import type { ConvertInfo, EngineOptions, Job, JobResult, Source, Step } from './types.ts';
 
@@ -44,13 +45,6 @@ export interface DecodeResult {
   width: number;
   height: number;
   info: Pick<ConvertInfo, 'pages' | 'preview'>;
-}
-
-/** RGBA pixels, 4 bytes each, row by row. An `ImageData` is one. */
-export interface PixelSource {
-  data: Uint8ClampedArray | Uint8Array;
-  width: number;
-  height: number;
 }
 
 /** In Node, pixels only. */
@@ -111,17 +105,6 @@ export function poolSize(cores = globalThis.navigator?.hardwareConcurrency ?? 2)
 
 const toBlob = (file: ImageInput): Blob =>
   file instanceof Blob ? file : new Blob([file as BlobPart]);
-
-function toRgba({ data, width, height }: PixelSource): Pixels {
-  if (data.length !== width * height * 4) {
-    throw new ImgAlchemyError('INVALID_ARGUMENT', 'Pixels take 4 bytes each: RGBA.');
-  }
-  const clamped =
-    data instanceof Uint8ClampedArray
-      ? data
-      : new Uint8ClampedArray(data.buffer, data.byteOffset, data.length);
-  return { data: clamped as Pixels['data'], width, height };
-}
 
 const checkSignal = (signal: AbortSignal | undefined) => {
   if (signal?.aborted) throw abortError();

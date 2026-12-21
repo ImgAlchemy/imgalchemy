@@ -6,6 +6,7 @@ import { DEFAULT_HIDE } from './edit/areas.ts';
 import { DEFAULT_MARK, type MarkLayout } from './edit/settings.ts';
 import { ImgAlchemyError } from './errors.ts';
 import type { MetadataChoice } from './metadata/types.ts';
+import { toRgba } from './page/rgba.ts';
 import type { EncodeSource } from './converter.ts';
 import type { Edit, EngineOptions, Picture, Step } from './types.ts';
 
@@ -171,7 +172,7 @@ export async function toEdit(options: ConvertOptions): Promise<Edit | undefined>
   if (watermark) {
     const { image, ...layout } = watermark;
     edit.mark = {
-      picture: await toPicture(image as Picture),
+      picture: await toPicture('data' in image ? toRgba(image) : (image as Picture)),
       layout: { ...DEFAULT_MARK, ...layout },
     };
   }

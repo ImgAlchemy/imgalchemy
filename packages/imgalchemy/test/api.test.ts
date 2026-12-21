@@ -42,6 +42,24 @@ const code = (promise: Promise<unknown>) =>
     (error: unknown) => (isImgAlchemyError(error) ? error.code : (error as Error).name),
   );
 
+/** An AVIF file whose color property, which readers do without, becomes another one. */
+function withProperty(avif: Uint8Array<ArrayBuffer>, type: string, value: number): Blob {
+  const file = avif.slice();
+  const text = new TextDecoder('latin1').decode(file);
+  const at = text.indexOf('colr');
+  const list = text.indexOf('ipco');
+  let index = 1;
+  for (let box = list + 4; box + 4 < at; index++) box += new DataView(file.buffer).getUint32(box);
+  file.set(new TextEncoder().encode(type), at);
+  file.fill(0, at + 4, at + 15).set([value], at + 4);
+  // The item has to say that it can't be shown without this property.
+  const links = text.indexOf('ipma') + 4 + 4 + 4 + 2;
+  for (let i = 1; i <= (file[links] ?? 0); i++) {
+    if (((file[links + i] ?? 0) & 0x7f) === index) file[links + i] = 0x80 | index;
+  }
+  return new Blob([file]);
+}
+
 describe('convert', () => {
   it('goes by the content, not by the name', async () => {
     const photo = new File([await fixture('sunset.jpg')], 'photo.png', { type: 'image/png' });
@@ -85,6 +103,29 @@ describe('convert', () => {
       expect(colorAt(pixels, 0.1, 0.1)).toEqual([0, 0, 0, 255]);
       expect(colorAt(pixels, 0.9, 0.9)).toEqual([255, 255, 255, 255]);
     }
+  });
+
+  it('refuses a watermark whose pixels are not RGBA', async () => {
+    const image = { data: new Uint8Array(12), width: 2, height: 2 };
+    expect(await code(convert(await fixture('sunset.jpg'), 'png', { watermark: { image } }))).toBe(
+      'INVALID_ARGUMENT',
+    );
+  });
+
+  it('turns AVIF files as they say, the same way everywhere', async () => {
+    const corner = async (blob: Blob) => {
+      const { pixels } = await decode(blob);
+      const [red = 0, green = 0] = colorAt(pixels, 0.05, 0.05);
+      return [pixels.width, pixels.height, red > 128, green > 128];
+    };
+    const file = new Uint8Array(await (await encode(gradient(), 'avif')).arrayBuffer());
+    expect(await corner(new Blob([file]))).toEqual([64, 48, false, false]);
+    // A quarter turn to the left puts the right side, red, on top.
+    expect(await corner(withProperty(file, 'irot', 1))).toEqual([48, 64, true, false]);
+    expect(await corner(withProperty(file, 'irot', 3))).toEqual([48, 64, false, true]);
+    // Mirrored: the bottom, green, goes on top; the right goes to the left.
+    expect(await corner(withProperty(file, 'imir', 0))).toEqual([64, 48, false, true]);
+    expect(await corner(withProperty(file, 'imir', 1))).toEqual([64, 48, true, false]);
   });
 
   it('fits in a size, or says that it cannot', async () => {

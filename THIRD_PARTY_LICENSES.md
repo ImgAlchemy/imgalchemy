@@ -52,6 +52,11 @@ It only decodes HEVC, a patented format in some countries. Nothing in ImgAlchemy
 | ------------------------------------------------------------------ | ------- | ------- | --------- | ------------------------------------ |
 | [@pdfbastion/core](https://www.npmjs.com/package/@pdfbastion/core) | 1.2.1   | MIT     | PDF input | PDFium (BSD-3-Clause and Apache-2.0) |
 
+## `@imgalchemy/cdn`
+
+Contains all of the above in its own files. The license texts are in the package:
+`dist/THIRD_PARTY_LICENSES.md`, made with each build, and `dist/licenses/`.
+
 ## Left out on purpose
 
 - Encoders of HEVC (x265 is GPL-2.0) and gifsicle (GPL-2.0).

@@ -1,39 +1,48 @@
 /**
- * Installs the example from the packed packages, builds it, then opens it in Chromium, built and
- * in development. Converts files that need a worker, a codec, and each plugin. Fails on an error
- * in the console and on any request that leaves localhost. Run it after `pnpm build`.
+ * Checks the examples with the packages as npm would receive them. Each one is built, served and
+ * opened in Chromium, where it converts files that need a worker, a codec, and each plugin. Fails
+ * on a message in the console, and on any request that leaves this machine.
+ *
+ * `pnpm examples:check [vite] [next] [cdn]`, after `pnpm build`. All of them by default.
  */
-import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { rm } from 'node:fs/promises';
-import { createServer } from 'node:net';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { type RequestListener, type Server, createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright';
 
 import { packAll, ROOT } from './pack.ts';
 
-const DIR = fileURLToPath(new URL('examples/vite/', ROOT));
 const FILES = ['sunset.jpg', 'sunset.heic', 'sunset.pdf', 'sunset.psd', 'sunset.jxl'];
+const ENV = { ...process.env, NEXT_TELEMETRY_DISABLED: '1' };
 
-function run(...args: string[]): void {
-  console.log(`$ pnpm ${args.join(' ')}`);
-  const { status } = spawnSync('pnpm', args, { cwd: DIR, stdio: 'inherit' });
-  if (status !== 0) throw new Error(`pnpm ${args.join(' ')} failed`);
+const example = (name: string): string => fileURLToPath(new URL(`examples/${name}/`, ROOT));
+
+function run(cwd: string, command: string, ...args: string[]): void {
+  console.log(`$ ${command} ${args.join(' ')}`);
+  execFileSync(command, args, { cwd, env: ENV, stdio: 'inherit' });
 }
 
-function freePort(): Promise<number> {
+function listen(handler: RequestListener): Promise<{ server: Server; port: number }> {
   return new Promise((resolve, reject) => {
-    const server = createServer();
+    const server = createServer(handler);
     server.on('error', reject);
-    server.listen(0, () => {
-      const address = server.address();
-      server.close(() => resolve(typeof address === 'object' && address ? address.port : 0));
-    });
+    server.listen(0, () => resolve({ server, port: (server.address() as AddressInfo).port }));
   });
 }
 
+async function freePort(): Promise<number> {
+  const { server, port } = await listen(() => undefined);
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
 async function waitFor(url: string, server: ChildProcess): Promise<void> {
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 240; i++) {
     if (server.exitCode !== null) throw new Error(`The server stopped (${server.exitCode})`);
     if (
       await fetch(url).then(
@@ -47,6 +56,9 @@ async function waitFor(url: string, server: ChildProcess): Promise<void> {
   throw new Error(`${url} does not answer`);
 }
 
+/** The library warns when its workers don't start: a message is a failure. */
+const isProblem = (type: string): boolean => type === 'error' || type === 'warning';
+
 async function open(url: string, to: string): Promise<void> {
   const browser = await chromium.launch();
   try {
@@ -55,21 +67,22 @@ async function open(url: string, to: string): Promise<void> {
     let workers = 0;
     page.on('pageerror', (error) => problems.push(error.message));
     page.on('console', (message) => {
-      if (['error', 'warning'].includes(message.type())) problems.push(message.text());
+      if (isProblem(message.type())) problems.push(message.text());
     });
     page.on('worker', () => workers++);
     page.context().on('request', (request) => {
-      if (!request.url().startsWith(url) && !/^(blob|data):/.test(request.url())) {
+      const { protocol, hostname } = new URL(request.url());
+      if (!['blob:', 'data:'].includes(protocol) && hostname !== 'localhost') {
         problems.push(`Request to ${request.url()}`);
       }
     });
-    await page.goto(url);
+    await page.goto(url, { waitUntil: 'networkidle' });
     await page.locator('#to').selectOption(to);
     await page
       .locator('#files')
       .setInputFiles(FILES.map((name) => fileURLToPath(new URL(`fixtures/${name}`, ROOT))));
-    const done = page.locator('#results li', { hasText: 'bytes' });
-    await done
+    await page
+      .locator('#results li', { hasText: 'bytes' })
       .nth(FILES.length - 1)
       .waitFor({ timeout: 60_000 })
       .catch(() => problems.push('Not every file was converted'));
@@ -81,28 +94,102 @@ async function open(url: string, to: string): Promise<void> {
   }
 }
 
-async function serve(...command: string[]): Promise<void> {
+async function openAll(url: string): Promise<void> {
+  await open(url, 'webp');
+  await open(url, 'avif');
+}
+
+async function serve(name: string, ...command: string[]): Promise<void> {
   const port = String(await freePort());
-  const args = ['exec', 'vite', ...command, '--port', port, '--strictPort'];
+  const args = ['exec', ...command, '--port', port];
   console.log(`\n$ pnpm ${args.join(' ')}`);
   // Its own process group, to stop it with its children.
-  const server = spawn('pnpm', args, { cwd: DIR, stdio: 'inherit', detached: true });
+  const server = spawn('pnpm', args, {
+    cwd: example(name),
+    env: ENV,
+    stdio: 'inherit',
+    detached: true,
+  });
   try {
     const url = `http://localhost:${port}/`;
     await waitFor(url, server);
-    await open(url, 'webp');
-    await open(url, 'avif');
+    await openAll(url);
   } finally {
     if (server.pid && server.exitCode === null) process.kill(-server.pid);
   }
 }
 
+async function build(name: string): Promise<void> {
+  const dir = example(name);
+  // Without a lockfile, for the new tarballs to be read.
+  await rm(join(dir, 'pnpm-lock.yaml'), { force: true });
+  await rm(join(dir, 'node_modules'), { recursive: true, force: true });
+  run(dir, 'pnpm', 'install', '--no-frozen-lockfile');
+  run(dir, 'pnpm', 'build');
+}
+
+const TYPES: Record<string, string> = {
+  '.js': 'text/javascript',
+  '.wasm': 'application/wasm',
+};
+
+/** The page on one origin, the package on another. */
+async function checkCdn(): Promise<void> {
+  const files = await mkdtemp(join(tmpdir(), 'imgalchemy-cdn-'));
+  run(files, 'tar', '-xzf', fileURLToPath(new URL('examples/.tarballs/imgalchemy-cdn.tgz', ROOT)));
+  const cdn = await listen((request, response) => {
+    const path = normalize(new URL(request.url ?? '/', 'http://localhost').pathname);
+    readFile(join(files, 'package', path)).then(
+      (content) => {
+        response.writeHead(200, {
+          'content-type': TYPES[extname(path)] ?? 'text/plain',
+          'access-control-allow-origin': '*',
+        });
+        response.end(content);
+      },
+      () => response.writeHead(404).end(),
+    );
+  });
+  const source = await readFile(join(example('cdn'), 'index.html'), 'utf8');
+  const html = source.replace(
+    /https:\/\/cdn\.jsdelivr\.net\/npm\/@imgalchemy\/cdn@[^/]+/,
+    `http://localhost:${cdn.port}`,
+  );
+  if (html === source) throw new Error('The page does not load @imgalchemy/cdn');
+  const page = await listen((_request, response) => {
+    response.writeHead(200, { 'content-type': 'text/html' }).end(html);
+  });
+  try {
+    await openAll(`http://localhost:${page.port}/`);
+  } finally {
+    for (const { server } of [cdn, page]) {
+      server.closeAllConnections();
+      server.close();
+    }
+    await rm(files, { recursive: true, force: true });
+  }
+}
+
+const CHECKS: Record<string, () => Promise<void>> = {
+  async vite() {
+    await build('vite');
+    await serve('vite', 'vite', 'preview', '--strictPort');
+    await serve('vite', 'vite', '--strictPort');
+  },
+  async next() {
+    await build('next');
+    await serve('next', 'next', 'start');
+    await serve('next', 'next', 'dev');
+  },
+  cdn: checkCdn,
+};
+
+const names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(CHECKS);
 await packAll();
-// Without a lockfile, for the new tarballs to be read.
-await rm(new URL('examples/vite/pnpm-lock.yaml', ROOT), { force: true });
-await rm(new URL('examples/vite/node_modules/', ROOT), { recursive: true, force: true });
-run('install', '--no-frozen-lockfile');
-run('build');
-await serve('preview');
-await serve();
-console.log('\nThe example works.');
+for (const name of names) {
+  const check = CHECKS[name];
+  if (!check) throw new Error(`Unknown example: ${name}`);
+  console.log(`\n=== examples/${name}`);
+  await check();
+}
+console.log(`\nWorks: ${names.join(', ')}`);

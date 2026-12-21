@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
     branches: [develop, main]
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
   push:
     branches: [develop, main, 'feature/**']
 
@@ -21,6 +21,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
@@ -32,11 +34,13 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: PR title follows Conventional Commits
+      # The commits, not the title: they are what a merge adds to the history.
+      - name: Commits follow Conventional Commits
         if: github.event_name == 'pull_request'
         env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: printf '%s\n' "$PR_TITLE" | pnpm exec commitlint
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec commitlint --from "$BASE" --to "$HEAD"
 
       - name: Lint
         run: pnpm lint
@@ -67,5 +71,5 @@ jobs:
       - name: Packages (publint, types)
         run: pnpm packages:check
 
-      - name: Example
+      - name: Examples (Vite, Next.js, CDN)
         run: pnpm examples:check

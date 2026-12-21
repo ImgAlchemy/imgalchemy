@@ -9,6 +9,8 @@ export default [
       '**/.vitest*/',
       '.size/',
       'examples/.tarballs/',
+      'examples/*/.next/',
+      '**/next-env.d.ts',
     ],
   },
   ...base,

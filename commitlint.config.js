@@ -6,7 +6,19 @@ export default {
     'scope-enum': [
       2,
       'always',
-      ['formats', 'core', 'heic', 'pdf', 'imgalchemy', 'examples', 'ci', 'deps', 'docs', 'release'],
+      [
+        'formats',
+        'core',
+        'heic',
+        'pdf',
+        'imgalchemy',
+        'cdn',
+        'examples',
+        'ci',
+        'deps',
+        'docs',
+        'release',
+      ],
     ],
   },
 };

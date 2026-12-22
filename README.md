@@ -117,8 +117,10 @@ outputName('photo.heic', 'webp'); // 'photo.webp'
 ### Colors
 
 Everything comes out in sRGB. Photos in Display P3 (iPhones and others) or Adobe RGB are converted; colors
-that sRGB can't show become the closest ones. In Node.js, and for the formats that browsers don't
-read, profiles made for printers are ignored.
+that sRGB can't show become the closest ones. JPEG files made for printing (CMYK) go through their
+own profile, with the same result in every browser and in Node.js; without a profile, they get the
+plain formula that Chrome and Firefox use. In PSD and TIFF files, profiles made for printers are
+ignored.
 
 ### Pixels
 

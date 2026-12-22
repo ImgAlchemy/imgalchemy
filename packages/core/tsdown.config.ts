@@ -35,8 +35,8 @@ const BUNDLED = {
 /** Licenses of the codecs whose WebAssembly is copied. */
 const CODECS = ['jpeg', 'oxipng', 'png', 'webp'];
 
-/** Licenses of the codecs that come without one in their package. */
-const UPSTREAM = ['brotli', 'libaom', 'libavif', 'libjxl'].map(
+/** Licenses of the codecs that come without one in their package, and of the code copied in. */
+const UPSTREAM = ['brotli', 'jpeg-js', 'libaom', 'libavif', 'libjxl'].map(
   (name) => `licenses/${name}.LICENSE`,
 );
 

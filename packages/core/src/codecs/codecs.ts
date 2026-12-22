@@ -20,6 +20,7 @@ import {
   encodeWebp,
 } from './jsquash.ts';
 import { checkSides } from './limits.ts';
+import { jpegSegments } from '../metadata/walk.ts';
 import { decodeTiff } from './tiff.ts';
 
 /**
@@ -50,6 +51,17 @@ const OWN_DECODERS: Partial<Record<FormatId, (input: ArrayBuffer) => Promise<Pix
   bmp: async (input) => (await import('./still.ts')).decodeBmp(input),
   ico: async (input) => (await import('./still.ts')).decodeIco(input),
 };
+
+/** Printing files: 4 components. Their colors need their profile, see cmyk.ts. */
+function isCmykJpeg(file: Uint8Array<ArrayBuffer>): boolean {
+  for (const { marker, body } of jpegSegments(file)) {
+    // Start of frame, of any kind (C4, C8 and CC are other segments).
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      return body[5] === 4;
+    }
+  }
+  return false;
+}
 
 /** Read by plugins only, when the browser itself can't. */
 const PLUGIN_FORMATS: ReadonlySet<FormatId> = new Set(['heic', 'pdf']);
@@ -103,6 +115,25 @@ export async function decode(
     const jpeg = await decode(found.jpeg.slice().buffer, 'jpg');
     const pixels = orient(jpeg.pixels, found.orientation);
     return { pixels, preview: { width: pixels.width, height: pixels.height } };
+  }
+  if (from === 'jpg' && isCmykJpeg(new Uint8Array(input))) {
+    const { decodeCmykJpeg } = await import('./cmyk.ts');
+    const pixels = decodeCmykJpeg(input, MAX_PIXELS);
+    if (pixels) {
+      const { orientationOf } = await import('./orientation.ts');
+      return { pixels: orient(pixels, orientationOf(new Uint8Array(input), 'jpg')) };
+    }
+  }
+  // Safari reads HEIC itself, but draws in the HDR gain map of recent iPhones: brighter than
+  // the photo is anywhere else. With the plugin, the same picture in every browser.
+  const heic = from === 'heic' ? plugins.heic : undefined;
+  if (heic) {
+    const pixels = await heic(input, { maxPixels: MAX_PIXELS }).catch(() => null);
+    if (pixels) {
+      const { heicOrientation } = await import('./orientation.ts');
+      const turned = orient(pixels, heicOrientation(new Uint8Array(input)));
+      return { pixels: await inSrgb(turned, input, from) };
+    }
   }
   try {
     return { pixels: await readNative(input, from) };

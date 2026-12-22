@@ -11,6 +11,8 @@ export default [
       'examples/.tarballs/',
       'examples/*/.next/',
       '**/next-env.d.ts',
+      // Copied from jpeg-js as it is.
+      'packages/core/src/codecs/jpeg-decoder.js',
     ],
   },
   ...base,

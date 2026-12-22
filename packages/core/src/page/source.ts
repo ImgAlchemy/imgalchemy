@@ -28,8 +28,9 @@ export async function openSource(
       ? { kind: 'bitmap', from, ...decoded }
       : { kind: 'file', ...decoded };
   }
-  if (from === 'heic') {
-    // Safari decodes HEIC on the page (fast, rotation applied); elsewhere a plugin does it.
+  if (from === 'heic' && !plugins.some((plugin) => plugin.decodes.includes('heic'))) {
+    // Safari decodes HEIC on the page (fast, rotation applied); elsewhere a plugin does it. With
+    // the plugin, Safari uses it too: its own decoder draws in the HDR gain map of iPhone photos.
     const bitmap = await openBitmap(file);
     if (bitmap) {
       const metadataSource = options.keepMetadata ? await file.arrayBuffer() : undefined;

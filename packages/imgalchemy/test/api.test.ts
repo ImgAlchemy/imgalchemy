@@ -44,14 +44,23 @@ const code = (promise: Promise<unknown>) =>
     (error: unknown) => (isImgAlchemyError(error) ? error.code : (error as Error).name),
   );
 
+/** Number of a property of a HEIF file (AVIF, HEIC), from 1: its place in the list. */
+function propertyIndex(file: Uint8Array<ArrayBuffer>, type: string): number {
+  const text = new TextDecoder('latin1').decode(file);
+  const at = text.indexOf(type);
+  let index = 1;
+  for (let box = text.indexOf('ipco') + 4; box + 4 < at; index++) {
+    box += new DataView(file.buffer).getUint32(box);
+  }
+  return index;
+}
+
 /** An AVIF file whose color property, which readers do without, becomes another one. */
 function withProperty(avif: Uint8Array<ArrayBuffer>, type: string, value: number): Blob {
   const file = avif.slice();
   const text = new TextDecoder('latin1').decode(file);
   const at = text.indexOf('colr');
-  const list = text.indexOf('ipco');
-  let index = 1;
-  for (let box = list + 4; box + 4 < at; index++) box += new DataView(file.buffer).getUint32(box);
+  const index = propertyIndex(file, 'colr');
   file.set(new TextEncoder().encode(type), at);
   file.fill(0, at + 4, at + 15).set([value], at + 4);
   // The item has to say that it can't be shown without this property.
@@ -184,6 +193,50 @@ describe('convert', () => {
     colorAt(pixels, 0.5, 0.5).forEach((value, i) =>
       expect(Math.abs(value - (expected[i] ?? 0)), `${i}: ${value}`).toBeLessThanOrEqual(3),
     );
+  });
+
+  it('brings CMYK JPEG to sRGB with their profile, the same way everywhere', async () => {
+    // Inks of fixtures/make/cmyk.py and colors of its model, checked in cmyk.test.ts.
+    const spots: Array<[number, number, number[]]> = [
+      [0, 0, [246, 246, 246]], // No ink: the paper.
+      [63, 0, [59, 213, 62]], // Cyan and yellow.
+      [0, 47, [132, 31, 125]], // Magenta and black.
+    ];
+    for (const name of ['cmyk.jpg', 'cmyk-v4.jpg']) {
+      const { pixels } = await decode(await fixture(name));
+      expect([pixels.width, pixels.height]).toEqual([64, 48]);
+      for (const [x, y, wanted] of spots) {
+        const at = (y * pixels.width + x) * 4;
+        wanted.forEach((value, i) =>
+          expect(
+            Math.abs((pixels.data[at + i] ?? 0) - value),
+            `${name} ${x},${y}`,
+          ).toBeLessThanOrEqual(3),
+        );
+      }
+    }
+  });
+
+  it('turns HEIC files as their EXIF says only when no box does', async () => {
+    const file = new Uint8Array(await (await fixture('photo-gps.heic')).arrayBuffer());
+    const text = new TextDecoder('latin1').decode(file);
+    // The orientation entry of the EXIF: tag 0x0112, a short, then its value.
+    const entry = text.indexOf('\x01\x12\x00\x03', text.indexOf('MM\x00*'));
+    file[entry + 9] = 6;
+    const size = async (bytes: Uint8Array<ArrayBuffer>) => {
+      const { pixels } = await decode(new Blob([bytes]));
+      const [red = 0, green = 0] = colorAt(pixels, 0.05, 0.05);
+      return [pixels.width, pixels.height, red > 128, green > 128];
+    };
+    expect(await size(file)).toEqual([64, 48, false, false]);
+    // Without its rotation box, a quarter turn to the right: the bottom left goes on top.
+    const index = propertyIndex(file, 'irot');
+    const links = text.indexOf('ipma') + 4 + 4 + 4 + 2;
+    for (let i = 1; i <= (file[links] ?? 0); i++) {
+      if (((file[links + i] ?? 0) & 0x7f) === index) file[links + i] = 0;
+    }
+    file.set(new TextEncoder().encode('free'), text.indexOf('irot'));
+    expect(await size(file)).toEqual([48, 64, false, true]);
   });
 
   it('fits in a size, or says that it cannot', async () => {

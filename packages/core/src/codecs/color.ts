@@ -17,7 +17,7 @@ const TIFF_ICC = 0x8773;
 const PSD_ICC = 1039;
 
 /** XYZ (D50) to linear sRGB. */
-const TO_SRGB = [
+export const TO_SRGB = [
   [3.1338561, -1.6168667, -0.4906146],
   [-0.9787684, 1.9161415, 0.033454],
   [0.0719453, -0.2289914, 1.4052427],
@@ -59,16 +59,19 @@ function heifColors(file: Bytes): Bytes | Profile | null {
   return isP3 ? { primaries: P3_PRIMARIES, curves: [srgbCurve, srgbCurve, srgbCurve] } : null;
 }
 
+/** The profile of a JPEG: in parts when it is long, each with its number. */
+export function iccOfJpeg(file: Bytes): Bytes | null {
+  const parts = [...jpegSegments(file)]
+    .filter(({ marker, body }) => marker === 0xe2 && ascii(body, 0, 12) === JPEG_ICC)
+    .sort((a, b) => (a.body[12] ?? 0) - (b.body[12] ?? 0));
+  return parts.length > 0 ? concat(...parts.map(({ body }) => body.subarray(14))) : null;
+}
+
 /** The colors that a file says its pixels are in, or null. */
 async function colorsOf(file: Bytes, from: FormatId): Promise<Bytes | Profile | null> {
   switch (from) {
-    case 'jpg': {
-      // In parts when it is long, each with its number.
-      const parts = [...jpegSegments(file)]
-        .filter(({ marker, body }) => marker === 0xe2 && ascii(body, 0, 12) === JPEG_ICC)
-        .sort((a, b) => (a.body[12] ?? 0) - (b.body[12] ?? 0));
-      return parts.length > 0 ? concat(...parts.map(({ body }) => body.subarray(14))) : null;
-    }
+    case 'jpg':
+      return iccOfJpeg(file);
     case 'png': {
       for (const { type, body } of pngChunks(file)) {
         // Its name, then the compression method.
@@ -116,7 +119,7 @@ export function readProfile(icc: Bytes): Profile | null {
   return { primaries, curves };
 }
 
-function readCurve(icc: Bytes, at: number): Curve | null {
+export function readCurve(icc: Bytes, at: number): Curve | null {
   const view = viewOf(icc);
   const type = ascii(icc, at, 4);
   if (type === 'curv') {

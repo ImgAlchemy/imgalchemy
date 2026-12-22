@@ -31,7 +31,9 @@ In Node.js the worker is a `Worker` from `node:worker_threads`, on a JavaScript 
 a worker, on the main thread: `createConverter({ plugins: [heic()], workers: 0 })`.
 
 The decoder (about 720 kB compressed) is downloaded with the first HEIC image. Safari reads HEIC by
-itself and doesn't need it.
+itself, but it draws in the HDR gain map of recent iPhones, which makes their photos brighter than
+anywhere else: with this plugin, Safari uses the decoder too. Without the plugin, Safari reads
+HEIC with its own decoder.
 
 ## License
 

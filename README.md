@@ -90,14 +90,15 @@ await convert(file, 'jpg', {
   metadata: 'none', // 'none' (default), 'keep-safe' (date and orientation) or 'all'
 
   signal: controller.signal, // cancels: rejects with an AbortError
-  onProgress: (step) => console.log(step), // 'read', 'decode', 'encode'
+  onProgress: (step) => console.log(step), // 'read', 'decode', 'edit', 'encode', 'metadata'
 });
 ```
 
 Some formats have their own: `lossless` and `effort` (WebP), `effort` (AVIF), `progressive`
 (JPEG), `optimize` (PNG), `colors` and `dithering` (GIF), `sizes` (ICO), `pageSize` and `margin`
 (PDF), `loop`, `speed` and `dropFrames` (animations), `page` (PDF and TIFF input). Your editor
-shows them with their documentation.
+shows them with their documentation, and the [API reference](docs/api.md) lists them all with
+their defaults.
 
 To hide something for good, use `mode: 'cover'`: what is blurred or pixelated can sometimes be
 guessed.

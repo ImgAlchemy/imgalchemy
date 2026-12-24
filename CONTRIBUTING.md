@@ -42,6 +42,15 @@ three engines.
 
 5. **Open a pull request into `develop`**. Its title follows the same format as commits.
 
+## Release
+
+1. From `develop`, a branch `release/<version>`: `pnpm changeset version` writes the versions and
+   the changelogs. Commit them as `chore(release): version <version>`.
+2. A pull request into `main`. Once it is merged, `main` goes back into `develop`.
+3. The tag `v<version>` on the merge commit of `main`, pushed: the
+   [Release](./.github/workflows/release.yml) workflow tests the packages and publishes them to
+   npm, with their provenance. It needs no token: on npmjs.com, each package trusts this workflow.
+
 ## Guidelines
 
 - **Privacy**: nothing leaves the device. No request but for the files of the library.

@@ -25,6 +25,6 @@ body:
     id: env
     attributes:
       label: Version, browser and bundler
-      placeholder: imgalchemy 0.1.0, Safari 19, Vite 8
+      placeholder: imgalchemy 1.0.0, Safari 19, Vite 8
     validations:
       required: true

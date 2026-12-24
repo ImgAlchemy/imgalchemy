@@ -1,6 +1,6 @@
 {
   "name": "imgalchemy",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Convert images in the browser and in Node.js with one function: HEIC, PDF, RAW, PSD, TIFF, AVIF, WebP, JPEG, PNG, GIF and more. No server.",
   "license": "MIT",
   "author": "Ibrahim Haouari",

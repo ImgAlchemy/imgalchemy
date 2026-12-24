@@ -44,7 +44,7 @@ With **Next.js** and Turbopack, there is nothing to set. Call the library from a
 
 ```html
 <script type="module">
-  import { convert } from 'https://cdn.jsdelivr.net/npm/@imgalchemy/cdn@0.1.0/dist/index.js';
+  import { convert } from 'https://cdn.jsdelivr.net/npm/@imgalchemy/cdn@1.0.0/dist/index.js';
 </script>
 ```
 
@@ -245,7 +245,8 @@ const converter = createConverter({
   data.
 - **PSD**: gives the flattened image. **JPEG XL** and **AVIF** animations: the first frame.
 - Tested in Chromium, Firefox, WebKit and Node.js 24.
-- The API can still change before 1.0. Changes are in the [changelog](packages/imgalchemy/CHANGELOG.md).
+- Versions follow semantic versioning: a change that breaks the API comes with a new major version.
+  Changes are in the [changelog](packages/imgalchemy/CHANGELOG.md).
 
 ## License
 

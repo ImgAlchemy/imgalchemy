@@ -1,5 +1,25 @@
 # @imgalchemy/pdf
 
+## 1.0.0
+
+### Minor Changes
+
+- 54968f4: Works in Node.js too, in worker threads and without any native module: every format but SVG input.
+  `convert()` and `decode()` also take the bytes of a file, `encode()` and watermarks take pixels as
+  `{ data, width, height }`. Photos that the browser can't read by itself are now turned as their
+  file says.
+
+### Patch Changes
+
+- ec03429: An image with a side too long for its output format (16383 pixels for WebP) is refused with
+  `TOO_MANY_PIXELS` and an explanation, instead of `INTERNAL`.
+- Updated dependencies [ec03429]
+- Updated dependencies [42145bf]
+- Updated dependencies [0b6129c]
+- Updated dependencies [70b0078]
+- Updated dependencies [54968f4]
+  - @imgalchemy/core@1.0.0
+
 ## 0.1.0
 
 ### Minor Changes

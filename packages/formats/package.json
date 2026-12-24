@@ -1,6 +1,6 @@
 {
   "name": "@imgalchemy/formats",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Image format registry: detection by magic bytes, options and routing.",
   "license": "MIT",
   "author": "Ibrahim Haouari",

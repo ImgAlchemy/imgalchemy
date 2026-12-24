@@ -5,7 +5,7 @@ without a bundler:
 
 ```html
 <script type="module">
-  import { convert } from 'https://cdn.jsdelivr.net/npm/@imgalchemy/cdn@0.1.0/dist/index.js';
+  import { convert } from 'https://cdn.jsdelivr.net/npm/@imgalchemy/cdn@1.0.0/dist/index.js';
 
   const { blob } = await convert(file, 'webp', { quality: 80 });
 </script>

@@ -1,6 +1,6 @@
 {
   "name": "@imgalchemy/pdf",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "PDF reading for @imgalchemy/core: pages to images, on the device.",
   "license": "MIT",
   "author": "Ibrahim Haouari",

@@ -1,6 +1,6 @@
 {
   "name": "@imgalchemy/core",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Convert images in the browser and in Node.js: JPEG, PNG, WebP, AVIF, GIF, ICO, BMP, PDF, and reading TIFF, PSD, RAW, JPEG XL, SVG.",
   "license": "MIT",
   "author": "Ibrahim Haouari",

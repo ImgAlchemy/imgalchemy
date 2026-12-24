@@ -1,0 +1,56 @@
+{
+  "name": "@imgalchemy/heic",
+  "version": "1.0.0",
+  "description": "HEIC and HEIF reading for @imgalchemy/core, in every browser and in Node.js.",
+  "license": "MIT",
+  "author": "Ibrahim Haouari",
+  "keywords": [
+    "image",
+    "heic",
+    "heif",
+    "convert",
+    "libheif",
+    "browser"
+  ],
+  "homepage": "https://github.com/ImgAlchemy/imgalchemy#readme",
+  "bugs": "https://github.com/ImgAlchemy/imgalchemy/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ImgAlchemy/imgalchemy.git",
+    "directory": "packages/heic"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./worker": {
+      "types": "./dist/worker.d.ts",
+      "default": "./dist/worker.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "libheif-js": "1.23.7"
+  },
+  "peerDependencies": {
+    "@imgalchemy/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@imgalchemy/config": "workspace:*",
+    "@imgalchemy/core": "workspace:*"
+  }
+}

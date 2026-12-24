@@ -1,0 +1,30 @@
+name: Bug report
+description: Something doesn't work as expected
+title: 'fix: '
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Code to reproduce
+      description: The smallest that shows the problem. Never attach a private image.
+      render: ts
+    validations:
+      required: true
+  - type: input
+    id: formats
+    attributes:
+      label: Formats involved
+      placeholder: HEIC to JPEG
+  - type: input
+    id: env
+    attributes:
+      label: Version, browser and bundler
+      placeholder: imgalchemy 1.0.0, Safari 19, Vite 8
+    validations:
+      required: true

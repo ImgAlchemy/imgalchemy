@@ -28,3 +28,6 @@ Thumbs.db
 .size/
 examples/.tarballs/
 examples/*/pnpm-lock.yaml
+examples/*/next-env.d.ts
+examples/*/.next/
+examples/node/out/

@@ -1,0 +1,18 @@
+{
+  "name": "imgalchemy-example-vite",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "imgalchemy": "file:../.tarballs/imgalchemy.tgz"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vite": "8.4.4"
+  }
+}

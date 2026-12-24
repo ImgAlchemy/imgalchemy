@@ -1,0 +1,11 @@
+name: Feature request
+description: A format, an option, or anything else that is missing
+title: 'feat: '
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do?
+      description: The need first, then how the library could answer it.
+    validations:
+      required: true

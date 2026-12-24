@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [develop, main, 'feature/**']
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # The commits, not the title: they are what a merge adds to the history.
+      - name: Commits follow Conventional Commits
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec commitlint --from "$BASE" --to "$HEAD"
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Format
+        run: pnpm format:check
+
+      - name: Build
+        run: pnpm build
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests, and tests in Node.js
+        run: pnpm test:unit && pnpm test:node
+
+      - name: Browsers of an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      # The download sometimes stalls: started again rather than waited for.
+      - name: Install the browsers
+        run: |
+          for attempt in 1 2 3; do
+            timeout --kill-after=10 150 pnpm exec playwright install --with-deps chromium firefox && exit 0
+            echo "Attempt $attempt failed."
+          done
+          exit 1
+
+      - name: Browser tests
+        run: pnpm test:browser
+        env:
+          BROWSERS: chromium,firefox
+
+      - name: Size
+        run: pnpm size
+
+      - name: Packages (publint, types)
+        run: pnpm packages:check
+
+      - name: Examples (Vite, Next.js, CDN, Node.js)
+        run: pnpm examples:check
+
+      # Last, for the other steps to run with the version of .nvmrc.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22.12.0
+
+      - name: Tests in the oldest Node.js that is supported
+        run: node --version && node node_modules/vitest/vitest.mjs run --project node

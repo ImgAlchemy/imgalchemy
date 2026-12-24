@@ -1,0 +1,9 @@
+packages:
+  - packages/*
+
+# Install scripts: pnpm blocks them unless listed here (true = run, false = skip silently).
+allowBuilds:
+  esbuild: true
+
+minimumReleaseAgeExclude:
+  - '@pdfbastion/core@1.2.1'

@@ -1,0 +1,44 @@
+{
+  "name": "@imgalchemy/formats",
+  "version": "1.0.0",
+  "description": "Image format registry: detection by magic bytes, options and routing.",
+  "license": "MIT",
+  "author": "Ibrahim Haouari",
+  "keywords": [
+    "image",
+    "format",
+    "detect",
+    "magic-bytes",
+    "mime"
+  ],
+  "homepage": "https://github.com/ImgAlchemy/imgalchemy#readme",
+  "bugs": "https://github.com/ImgAlchemy/imgalchemy/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ImgAlchemy/imgalchemy.git",
+    "directory": "packages/formats"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@imgalchemy/config": "workspace:*"
+  }
+}

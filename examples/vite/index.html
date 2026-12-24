@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>ImgAlchemy with Vite</title>
+  </head>
+  <body>
+    <h1>ImgAlchemy with Vite</h1>
+    <p>
+      <label>Images <input id="files" type="file" multiple /></label>
+      <label>
+        to
+        <select id="to">
+          <option>webp</option>
+          <option>avif</option>
+          <option>jpg</option>
+          <option>png</option>
+        </select>
+      </label>
+    </p>
+    <ul id="results"></ul>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

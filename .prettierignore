@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+dist/
+coverage/
+CHANGELOG.md
+.size/
+examples/.tarballs/
+examples/*/.next/
+examples/*/next-env.d.ts
+packages/core/src/codecs/jpeg-decoder.js

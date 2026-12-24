@@ -1,0 +1,11 @@
+{
+  "extends": "@imgalchemy/config/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "paths": {
+      "#start-worker": ["./src/worker-start/web.ts"]
+    }
+  },
+  "include": ["src", "test", "tsdown.config.ts"]
+}

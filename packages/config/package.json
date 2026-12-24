@@ -1,0 +1,24 @@
+{
+  "name": "@imgalchemy/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./eslint": "./eslint.js",
+    "./tsdown": "./tsdown.ts"
+  },
+  "dependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint-config-prettier": "10.2.0",
+    "globals": "17.15.0",
+    "typescript-eslint": "8.76.0"
+  },
+  "devDependencies": {
+    "tsdown": "0.23.10"
+  },
+  "peerDependencies": {
+    "eslint": "^10.0.0",
+    "typescript": "^6.0.0"
+  }
+}

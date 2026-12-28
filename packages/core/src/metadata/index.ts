@@ -41,8 +41,7 @@ export function selectMetadata(
   if (!found) return null;
   const exif = attempt(() => {
     const parsed = found.exif && parseExif(found.exif);
-    // Every decoder applies the orientation to the pixels, except the TIFF one (utif2).
-    return parsed && selectExif(parsed, choice, { ...output, rotated: from !== 'tiff' });
+    return parsed && selectExif(parsed, choice, output);
   });
   const xmp = attempt(() => found.xmp && selectXmp(found.xmp, choice));
   if (!exif && !xmp) return null;

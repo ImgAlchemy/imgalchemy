@@ -2,26 +2,98 @@ import { readFile } from 'node:fs/promises';
 
 import { describe, expect, it } from 'vitest';
 
-import { decodeTiff } from './tiff.ts';
+import { checkTiff, decodeTiff } from './tiff.ts';
 
 const fixture = async (name: string) => {
   const buf = await readFile(new URL(`../../../../fixtures/${name}`, import.meta.url));
   return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
 };
 
+/** An uncompressed RGB file, one strip for each row (of each plane), from RGB samples. */
+function rgbTiff(
+  { width, height, samples }: { width: number; height: number; samples: number[] },
+  { bits = 8, planar = false, orientation = 1 } = {},
+): ArrayBuffer {
+  const rows = planar ? 3 * height : height;
+  const rowBytes = (width * (planar ? 1 : 3) * bits) / 8;
+  const tags: [id: number, type: 3 | 4, values: number[]][] = [
+    [256, 3, [width]],
+    [257, 3, [height]],
+    [258, 3, [bits, bits, bits]],
+    [259, 3, [1]],
+    [262, 3, [2]],
+    [273, 4, Array.from({ length: rows }, (_, row) => 1024 + row * rowBytes)],
+    [274, 3, [orientation]],
+    [277, 3, [3]],
+    [278, 3, [1]],
+    [279, 4, Array.from({ length: rows }, () => rowBytes)],
+    [284, 3, [planar ? 2 : 1]],
+  ];
+  const buffer = new ArrayBuffer(1024 + rows * rowBytes);
+  const view = new DataView(buffer);
+  view.setUint32(0, 0x49492a00);
+  view.setUint32(4, 8, true);
+  view.setUint16(8, tags.length, true);
+  let free = 512;
+  tags.forEach(([id, type, values], i) => {
+    const at = 10 + i * 12;
+    const size = type === 3 ? 2 : 4;
+    view.setUint16(at, id, true);
+    view.setUint16(at + 2, type, true);
+    view.setUint32(at + 4, values.length, true);
+    let to = at + 8;
+    if (values.length * size > 4) {
+      view.setUint32(to, free, true);
+      to = free;
+      free += values.length * size;
+    }
+    for (const [n, value] of values.entries()) {
+      if (type === 3) view.setUint16(to + n * size, value, true);
+      else view.setUint32(to + n * size, value, true);
+    }
+  });
+  samples.forEach((sample, i) => {
+    const at = planar ? (i % 3) * width * height + Math.floor(i / 3) : i;
+    if (bits === 16) view.setUint16(1024 + at * 2, sample * 257, true);
+    else view.setUint8(1024 + at, sample);
+  });
+  return buffer;
+}
+
+/** 3 × 2 pixels, all different. */
+const PICTURE = { width: 3, height: 2, samples: Array.from({ length: 18 }, (_, i) => i * 14) };
+/** The red of each pixel, row by row: enough to tell where it went. */
+const reds = (data: Uint8ClampedArray) => Array.from(data).filter((_, i) => i % 4 === 0);
+
 describe('decodeTiff', () => {
   it('decodes an uncompressed TIFF to RGBA', async () => {
-    const { pixels, pages } = await decodeTiff(await fixture('sunset.tif'), 1e8);
-    expect([pixels.width, pixels.height, pages]).toEqual([64, 48, 1]);
+    const pixels = await decodeTiff(await fixture('sunset.tif'), 1e8);
+    expect([pixels.width, pixels.height]).toEqual([64, 48]);
     expect(pixels.data).toHaveLength(64 * 48 * 4);
     // Gradient: red grows left to right (first pixel dark, last pixel of the row bright).
     expect(pixels.data[0]).toBeLessThan(20);
     expect(pixels.data[63 * 4]).toBeGreaterThan(230);
   });
 
-  it('decodes LZW and counts the pages of a multi-page TIFF', async () => {
-    expect((await decodeTiff(await fixture('sunset-lzw.tif'), 1e8)).pixels.width).toBe(64);
-    expect((await decodeTiff(await fixture('two-pages.tif'), 1e8)).pages).toBe(2);
+  it('decodes LZW', async () => {
+    expect((await decodeTiff(await fixture('sunset-lzw.tif'), 1e8)).width).toBe(64);
+  });
+
+  it.each([8, 16])('reads colors stored in separate planes, in %i bits', async (bits) => {
+    const together = await decodeTiff(rgbTiff(PICTURE, { bits }), 1e8);
+    const separate = await decodeTiff(rgbTiff(PICTURE, { bits, planar: true }), 1e8);
+    expect(Array.from(together.data.subarray(0, 8))).toEqual([0, 14, 28, 255, 42, 56, 70, 255]);
+    expect(separate).toEqual(together);
+  });
+
+  it('turns the picture as its orientation says', async () => {
+    const decoded = async (orientation: number) =>
+      await decodeTiff(rgbTiff(PICTURE, { orientation }), 1e8);
+    const [a, b, c, d, e, f] = reds((await decoded(1)).data);
+    const turned = await decoded(6);
+    expect([turned.width, turned.height]).toEqual([2, 3]);
+    expect(reds(turned.data)).toEqual([d, a, e, b, f, c]);
+    expect(reds((await decoded(3)).data)).toEqual([f, e, d, c, b, a]);
   });
 
   it('refuses images over the pixel limit before decoding', async () => {
@@ -34,5 +106,44 @@ describe('decodeTiff', () => {
     await expect(
       decodeTiff(new Uint8Array([0x49, 0x49, 0x2a, 0]).buffer, 1e8),
     ).rejects.toMatchObject({ code: 'CORRUPT_FILE' });
+  });
+});
+
+describe('checkTiff', () => {
+  it('counts the pages', async () => {
+    expect(checkTiff(await fixture('sunset.tif'))).toBe(1);
+    expect(checkTiff(await fixture('two-pages.tif'), 2)).toBe(2);
+    expect(() => checkTiff(rgbTiff(PICTURE), 2)).toThrow('1 page');
+  });
+
+  it('never takes a file cut anywhere for a whole one', async () => {
+    const file = await fixture('two-pages.tif');
+    const readAll = (cut: ArrayBuffer) => {
+      const pages = checkTiff(cut);
+      for (let page = 2; page <= pages; page++) checkTiff(cut, page);
+    };
+    expect(() => readAll(file)).not.toThrow();
+    for (let length = 0; length < file.byteLength; length++) {
+      expect(() => readAll(file.slice(0, length)), `${length} bytes`).toThrow('cut short');
+    }
+  });
+
+  it('accepts an uncompressed strip said to be larger than it is', () => {
+    const file = rgbTiff(PICTURE);
+    // The size of the last strip, the last value written before the pixels.
+    const view = new DataView(file);
+    const at = Array.from({ length: 256 }, (_, i) => i * 2).findLast(
+      (i) => view.getUint32(512 + i, true) === 9,
+    );
+    view.setUint32(512 + (at ?? 0), 900, true);
+    expect(checkTiff(file)).toBe(1);
+    expect(() => checkTiff(file.slice(0, -1))).toThrow('cut short');
+  });
+
+  it('refuses pages that lead back to each other', () => {
+    const file = rgbTiff(PICTURE);
+    const view = new DataView(file);
+    view.setUint32(10 + view.getUint16(8, true) * 12, 8, true);
+    expect(() => checkTiff(file)).toThrow('circles');
   });
 });

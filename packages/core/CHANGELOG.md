@@ -1,5 +1,16 @@
 # @imgalchemy/core
 
+## 1.0.1
+
+### Patch Changes
+
+- 1049d66: A TIFF file cut short is refused with `CORRUPT_FILE`, where a missing page could come out black, or
+  not be counted, without an error. In Safari, asking for the second page of a file that only Safari
+  can read no longer gives the first one, and `info.pages` says how many there are.
+- 92604ec: TIFF files come out the right way up when they are stored turned, as some scanners do. Those that keep
+  each color in a plane of its own have the right colors, where they came out garbled without an error.
+- @imgalchemy/formats@1.0.1
+
 ## 1.0.0
 
 ### Minor Changes

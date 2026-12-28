@@ -21,7 +21,6 @@ import {
 } from './jsquash.ts';
 import { checkSides } from './limits.ts';
 import { jpegSegments } from '../metadata/walk.ts';
-import { decodeTiff } from './tiff.ts';
 
 /**
  * File bytes to pixels, and back. Codecs are loaded on first use only (see jsquash.ts).
@@ -95,13 +94,16 @@ export async function decode(
   { plugins = {}, page = 1 }: { plugins?: Decoders; page?: number } = {},
 ): Promise<Decoded> {
   if (from === 'tiff') {
+    const { checkTiff, decodeTiff } = await import('./tiff.ts');
+    // Not left to Safari: it draws what there is of a file cut short.
+    const pages = checkTiff(input, page);
     try {
-      const { pixels, pages } = await decodeTiff(input, MAX_PIXELS, page);
+      const pixels = await decodeTiff(input, MAX_PIXELS, page);
       return { pixels: await inSrgb(pixels, input, from), pages };
     } catch (error) {
-      if (!isImgAlchemyError(error, 'CORRUPT_FILE')) throw error;
-      // e.g. a compression utif2 doesn't know: Safari may still read it.
-      return { pixels: await readNative(input, from) };
+      // e.g. a compression utif2 doesn't know: Safari may still read it, but only the first page.
+      if (page > 1 || !isImgAlchemyError(error, 'CORRUPT_FILE')) throw error;
+      return { pixels: await readNative(input, from), pages };
     }
   }
   if (from === 'psd') {

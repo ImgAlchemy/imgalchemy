@@ -1,0 +1,76 @@
+name: Release
+
+# Publishes to npm the packages of a version tag, v1.2.3, put on `main` once a release branch is
+# merged. No npm token: npm trusts this workflow (trusted publishing) and adds the provenance of
+# each package. A package whose version is already on npm is skipped, so the workflow can run again
+# after a failure.
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      # Trusted publishing needs npm 11.5.1 or later.
+      - name: npm
+        run: npm install -g npm@11 && npm --version
+
+      - name: The tag is on main and names the version of the packages
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          version=$(node -p "require('./packages/imgalchemy/package.json').version")
+          test "$TAG" = "v$version" || { echo "$TAG is not v$version"; exit 1; }
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Tests
+        run: pnpm test:unit && pnpm test:node
+
+      - name: Packages (publint, types)
+        run: pnpm packages:check
+
+      # In the order they depend on each other. `pnpm pack` writes the versions of `workspace:*`.
+      - name: Publish
+        run: |
+          mkdir -p "$RUNNER_TEMP/packs"
+          for dir in formats core heic pdf imgalchemy cdn; do
+            name=$(node -p "require('./packages/$dir/package.json').name")
+            version=$(node -p "require('./packages/$dir/package.json').version")
+            if npm view "$name@$version" version > /dev/null 2>&1; then
+              echo "$name@$version is already on npm."
+              continue
+            fi
+            file=$(cd "packages/$dir" && pnpm pack --pack-destination "$RUNNER_TEMP/packs" | tail -n 1)
+            npm publish "$file" --access public
+          done

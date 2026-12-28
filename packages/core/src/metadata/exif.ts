@@ -23,7 +23,7 @@ export interface Exif {
 }
 
 /** Bytes per value, by TIFF type (1 BYTE … 12 DOUBLE, 13 IFD). */
-const TYPE_SIZE = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8, 4];
+export const TYPE_SIZE = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8, 4];
 const ASCII = 2;
 const SHORT = 3;
 const LONG = 4;

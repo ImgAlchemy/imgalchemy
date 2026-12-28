@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 
 import { describe, expect, it } from 'vitest';
 
-import { decodeTiff } from './tiff.ts';
+import { checkTiff, decodeTiff } from './tiff.ts';
 
 const fixture = async (name: string) => {
   const buf = await readFile(new URL(`../../../../fixtures/${name}`, import.meta.url));
@@ -67,31 +67,28 @@ const reds = (data: Uint8ClampedArray) => Array.from(data).filter((_, i) => i % 
 
 describe('decodeTiff', () => {
   it('decodes an uncompressed TIFF to RGBA', async () => {
-    const { pixels, pages } = await decodeTiff(await fixture('sunset.tif'), 1e8);
-    expect([pixels.width, pixels.height, pages]).toEqual([64, 48, 1]);
+    const pixels = await decodeTiff(await fixture('sunset.tif'), 1e8);
+    expect([pixels.width, pixels.height]).toEqual([64, 48]);
     expect(pixels.data).toHaveLength(64 * 48 * 4);
     // Gradient: red grows left to right (first pixel dark, last pixel of the row bright).
     expect(pixels.data[0]).toBeLessThan(20);
     expect(pixels.data[63 * 4]).toBeGreaterThan(230);
   });
 
-  it('decodes LZW and counts the pages of a multi-page TIFF', async () => {
-    expect((await decodeTiff(await fixture('sunset-lzw.tif'), 1e8)).pixels.width).toBe(64);
-    expect((await decodeTiff(await fixture('two-pages.tif'), 1e8)).pages).toBe(2);
+  it('decodes LZW', async () => {
+    expect((await decodeTiff(await fixture('sunset-lzw.tif'), 1e8)).width).toBe(64);
   });
 
   it.each([8, 16])('reads colors stored in separate planes, in %i bits', async (bits) => {
     const together = await decodeTiff(rgbTiff(PICTURE, { bits }), 1e8);
     const separate = await decodeTiff(rgbTiff(PICTURE, { bits, planar: true }), 1e8);
-    expect(Array.from(together.pixels.data.subarray(0, 8))).toEqual([
-      0, 14, 28, 255, 42, 56, 70, 255,
-    ]);
+    expect(Array.from(together.data.subarray(0, 8))).toEqual([0, 14, 28, 255, 42, 56, 70, 255]);
     expect(separate).toEqual(together);
   });
 
   it('turns the picture as its orientation says', async () => {
     const decoded = async (orientation: number) =>
-      (await decodeTiff(rgbTiff(PICTURE, { orientation }), 1e8)).pixels;
+      await decodeTiff(rgbTiff(PICTURE, { orientation }), 1e8);
     const [a, b, c, d, e, f] = reds((await decoded(1)).data);
     const turned = await decoded(6);
     expect([turned.width, turned.height]).toEqual([2, 3]);
@@ -109,5 +106,44 @@ describe('decodeTiff', () => {
     await expect(
       decodeTiff(new Uint8Array([0x49, 0x49, 0x2a, 0]).buffer, 1e8),
     ).rejects.toMatchObject({ code: 'CORRUPT_FILE' });
+  });
+});
+
+describe('checkTiff', () => {
+  it('counts the pages', async () => {
+    expect(checkTiff(await fixture('sunset.tif'))).toBe(1);
+    expect(checkTiff(await fixture('two-pages.tif'), 2)).toBe(2);
+    expect(() => checkTiff(rgbTiff(PICTURE), 2)).toThrow('1 page');
+  });
+
+  it('never takes a file cut anywhere for a whole one', async () => {
+    const file = await fixture('two-pages.tif');
+    const readAll = (cut: ArrayBuffer) => {
+      const pages = checkTiff(cut);
+      for (let page = 2; page <= pages; page++) checkTiff(cut, page);
+    };
+    expect(() => readAll(file)).not.toThrow();
+    for (let length = 0; length < file.byteLength; length++) {
+      expect(() => readAll(file.slice(0, length)), `${length} bytes`).toThrow('cut short');
+    }
+  });
+
+  it('accepts an uncompressed strip said to be larger than it is', () => {
+    const file = rgbTiff(PICTURE);
+    // The size of the last strip, the last value written before the pixels.
+    const view = new DataView(file);
+    const at = Array.from({ length: 256 }, (_, i) => i * 2).findLast(
+      (i) => view.getUint32(512 + i, true) === 9,
+    );
+    view.setUint32(512 + (at ?? 0), 900, true);
+    expect(checkTiff(file)).toBe(1);
+    expect(() => checkTiff(file.slice(0, -1))).toThrow('cut short');
+  });
+
+  it('refuses pages that lead back to each other', () => {
+    const file = rgbTiff(PICTURE);
+    const view = new DataView(file);
+    view.setUint32(10 + view.getUint16(8, true) * 12, 8, true);
+    expect(() => checkTiff(file)).toThrow('circles');
   });
 });

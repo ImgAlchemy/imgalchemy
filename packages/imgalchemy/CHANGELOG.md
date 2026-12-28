@@ -1,5 +1,15 @@
 # imgalchemy
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [1049d66]
+- Updated dependencies [92604ec]
+  - @imgalchemy/core@1.0.1
+  - @imgalchemy/heic@1.0.1
+  - @imgalchemy/pdf@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

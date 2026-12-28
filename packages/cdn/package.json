@@ -1,6 +1,6 @@
 {
   "name": "@imgalchemy/cdn",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "imgalchemy ready to be loaded from a CDN by a page without a bundler.",
   "license": "MIT",
   "author": "Ibrahim Haouari",

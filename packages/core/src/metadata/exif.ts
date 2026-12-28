@@ -143,12 +143,12 @@ const isRealDate = (e: Entry) => e.type === ASCII && /[1-9]/.test(String.fromCha
 
 /**
  * The EXIF block for the converted file, with only what was asked for; null when nothing is left.
- * `rotated`: the pixels already follow the orientation (it is then written as "normal").
+ * Every decoder turns the pixels as the orientation says: it is written as "normal".
  */
 export function selectExif(
   source: Exif,
   choice: MetadataChoice,
-  output: { width: number; height: number; rotated: boolean },
+  output: { width: number; height: number },
 ): { bytes: Bytes; kept: Set<MetadataKind> } | null {
   const { little } = source;
   const kept = new Set<MetadataKind>();
@@ -182,9 +182,7 @@ export function selectExif(
     kept.add('location');
   }
 
-  const original = numberOf(find(source.ifd0, TAG.orientation), little) ?? 1;
-  const orientation = output.rotated || original < 1 || original > 8 ? 1 : original;
-  if (kept.size === 0 && orientation === 1) return null;
+  if (kept.size === 0) return null;
 
   const short = (tag: number, value: number): Entry => ({
     tag,
@@ -198,7 +196,7 @@ export function selectExif(
     count: 1,
     data: u32(value, little),
   });
-  ifd0.push(short(TAG.orientation, orientation));
+  ifd0.push(short(TAG.orientation, 1));
   if (all) {
     exif.push(
       short(TAG.colorSpace, 1), // The encoders write sRGB pixels.

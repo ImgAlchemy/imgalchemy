@@ -42,6 +42,6 @@
     "@imgalchemy/config": "workspace:*",
     "@types/node": "24.19.5",
     "imgalchemy": "workspace:*",
-    "vite": "8.4.4"
+    "vite": "8.4.6"
   }
 }

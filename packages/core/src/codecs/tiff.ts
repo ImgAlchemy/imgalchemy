@@ -10,6 +10,7 @@ const TAG = {
   height: 257,
   bitsPerSample: 258,
   compression: 259,
+  photometric: 262,
   stripOffsets: 273,
   orientation: 274,
   samplesPerPixel: 277,
@@ -18,27 +19,30 @@ const TAG = {
   planarConfiguration: 284,
   tileOffsets: 324,
   tileByteCounts: 325,
+  inkSet: 332,
+  extraSamples: 338,
+  profile: 34675,
 } as const;
 /** The tags without which a picture comes out wrong, down to its palette and its color profile. */
 const PICTURE_TAGS = new Set<number>([
   ...Object.values(TAG),
-  262,
   266,
   292,
   317,
   320,
   322,
   323,
-  338,
   339,
   347,
-  34675,
 ]);
 const SHORT = 3;
 /** Where the strips or the tiles are, and their sizes. */
 const CHUNK_TAGS = ['t273', 't279', 't324', 't325'] as const;
 /** Planar configuration: all the reds, then all the greens, then all the blues. */
 const SEPARATE_PLANES = 2;
+/** Photometric interpretation: inks. */
+const INKS = 5;
+const JPEG_COMPRESSIONS = new Set([6, 7]);
 
 /** First number of a TIFF tag (UTIF gives every tag as an array). */
 const tag = (ifd: Utif.IFD, id: number): number => {
@@ -82,6 +86,39 @@ function decodePlanes(UTIF: typeof Utif, input: ArrayBuffer, ifd: Utif.IFD): voi
     }
   }
   Object.assign(ifd, { width, height, data });
+}
+
+/** A copy of the ICC profile of a page. */
+function profileOf(ifd: Utif.IFD) {
+  const icc = ifd[`t${TAG.profile}`];
+  return icc instanceof Uint8Array ? new Uint8Array(icc) : null;
+}
+
+/** Pixels of a page in CMYK: UTIF only converts them on a page, not in a worker or in Node.js. */
+async function fromInks(ifd: Utif.IFD, icc: Uint8Array<ArrayBuffer> | null): Promise<Pixels> {
+  const samples = tag(ifd, TAG.samplesPerPixel);
+  const bytes = tag(ifd, TAG.bitsPerSample) / 8;
+  // UTIF gives RGB for inks compressed as JPEG: the colors would be wrong.
+  if (JPEG_COMPRESSIONS.has(tag(ifd, TAG.compression))) throw new Error('unsupported inks');
+  // Other inks than C, M, Y and K have an ink set of 2.
+  if (samples < 4 || (bytes !== 1 && bytes !== 2) || tag(ifd, TAG.inkSet) > 1) {
+    throw new Error('unsupported inks');
+  }
+  const { width, height, data } = ifd;
+  const area = width * height;
+  if (!area || data.length < area * samples * bytes) throw new Error('unexpected pixel data');
+  // UTIF puts samples of 16 bits in little endian: the last byte is the one that counts.
+  const at = (pixel: number, sample: number) =>
+    data[(pixel * samples + sample) * bytes + bytes - 1] ?? 0;
+  const inks = new Uint8Array(area * 4);
+  for (let i = 0; i < inks.length; i++) inks[i] = at(i >> 2, i & 3);
+  const { inksToPixels } = await import('./cmyk.ts');
+  const pixels = inksToPixels(inks, { width, height }, icc);
+  // A fifth sample is the opacity, or another ink, which is left out.
+  if (samples > 4 && [1, 2].includes(tag(ifd, TAG.extraSamples))) {
+    for (let pixel = 0; pixel < area; pixel++) pixels.data[pixel * 4 + 3] = at(pixel, 4);
+  }
+  return pixels;
 }
 
 const cutShort = () => new ImgAlchemyError('CORRUPT_FILE', 'This TIFF file is cut short.');
@@ -197,6 +234,9 @@ export async function decodeTiff(
       decodePlanes(UTIF, input, first);
     } else {
       UTIF.decodeImage(input, first);
+    }
+    if (tag(first, TAG.photometric) === INKS) {
+      return orient(await fromInks(first, profileOf(first)), tag(first, TAG.orientation));
     }
     const rgba = UTIF.toRGBA8(first);
     if (!first.width || !first.height || rgba.length !== first.width * first.height * 4) {

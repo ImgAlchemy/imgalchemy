@@ -4,9 +4,9 @@ import { TO_SRGB, iccOfJpeg, readCurve } from './color.ts';
 import JpegImage from './jpeg-decoder.js';
 
 /**
- * JPEG files for printing, in CMYK. Browsers don't agree on them: Chrome applies their profile,
- * Firefox ignores it, Safari uses one of macOS's. Here, the same colors everywhere: the inks are
- * read with jpeg-js, then brought to sRGB through the file's own profile, as LittleCMS would do.
+ * JPEG and TIFF files for printing, in CMYK. Browsers don't agree on them: Chrome applies their profile,
+ * Firefox ignores it, Safari uses one of macOS's. Here, the same colors everywhere: the inks (of a
+ * JPEG, read with jpeg-js) are brought to sRGB through the file's own profile, as LittleCMS would do.
  * Without a profile, the plain formula of Chrome and Firefox.
  */
 
@@ -282,6 +282,19 @@ function plain(inks: Uint8Array, data: Uint8ClampedArray): void {
   }
 }
 
+/** Pixels from inks (C, M, Y, K, a byte each), through the file's profile when it is one for CMYK. */
+export function inksToPixels(
+  inks: Uint8Array,
+  { width, height }: { width: number; height: number },
+  icc?: Bytes | null,
+): Pixels {
+  const data = new Uint8ClampedArray(width * height * 4);
+  const profile = icc && readCmykProfile(icc);
+  if (profile) throughGrid(inks, buildGrid(profile), data);
+  else plain(inks, data);
+  return { data, width, height };
+}
+
 /** A JPEG in CMYK (4 components), not yet turned as its EXIF says. Null: one jpeg-js can't read. */
 export function decodeCmykJpeg(input: ArrayBuffer, maxPixels: number): Pixels | null {
   const file = new Uint8Array(input);
@@ -293,12 +306,7 @@ export function decodeCmykJpeg(input: ArrayBuffer, maxPixels: number): Pixels | 
     const { width, height } = jpeg;
     const inks = jpeg.getData(width, height);
     if (inks.length !== width * height * 4) return null;
-    const data = new Uint8ClampedArray(width * height * 4);
-    const icc = iccOfJpeg(file);
-    const profile = icc && readCmykProfile(icc);
-    if (profile) throughGrid(inks, buildGrid(profile), data);
-    else plain(inks, data);
-    return { data, width, height };
+    return inksToPixels(inks, { width, height }, iccOfJpeg(file));
   } catch {
     return null;
   }

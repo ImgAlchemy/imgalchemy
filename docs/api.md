@@ -250,7 +250,7 @@ from another copy of the package. `ERROR_CODES` lists the codes:
 | HEIC, HEIF                                    | plugin   | no      | `@imgalchemy/heic`                                          |
 | PSD                                           | yes      | no      | The flattened image                                         |
 | RAW (CR2, CR3, NEF, ARW, DNG, RAF, ORF, RW2…) | yes      | no      | The camera's JPEG preview                                   |
-| SVG                                           | browsers | no      | Drawn by the browser; not in Node.js                        |
+| SVG                                           | browsers | no      | Drawn by the browser; not in Node.js. 1024 px if no size    |
 | PDF                                           | plugin   | yes     | Input: `@imgalchemy/pdf`, one page at a time                |
 | JPEG XL                                       | yes      | server  | Animations: the first frame                                 |
 | TGA                                           | server   | server  |                                                             |

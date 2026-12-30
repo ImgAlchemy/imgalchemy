@@ -28,7 +28,7 @@ Written into the files of the package:
 | Package                                              | Version       | License      | Used for                        |
 | ---------------------------------------------------- | ------------- | ------------ | ------------------------------- |
 | [utif2](https://github.com/photopea/UTIF.js)         | 4.1.0         | MIT          | TIFF input                      |
-| [ag-psd](https://github.com/Agamnentzar/ag-psd)      | 34.2.8        | MIT          | PSD input                       |
+| [ag-psd](https://github.com/Agamnentzar/ag-psd)      | 34.2.10       | MIT          | PSD input                       |
 | [gifenc](https://github.com/mattdesl/gifenc)         | 1.0.3         | MIT          | GIF output                      |
 | [pako](https://github.com/nodeca/pako)               | 1.0.11, 2.1.0 | MIT and Zlib | Compressed data in TIFF and PSD |
 | [base64-js](https://github.com/beatgammit/base64-js) | 1.5.1         | MIT          | Used by ag-psd                  |
@@ -50,7 +50,7 @@ It only decodes HEVC, a patented format in some countries. Nothing in ImgAlchemy
 
 | Package                                                            | Version | License | Used for  | Contains                             |
 | ------------------------------------------------------------------ | ------- | ------- | --------- | ------------------------------------ |
-| [@pdfbastion/core](https://www.npmjs.com/package/@pdfbastion/core) | 1.2.1   | MIT     | PDF input | PDFium (BSD-3-Clause and Apache-2.0) |
+| [@pdfbastion/core](https://www.npmjs.com/package/@pdfbastion/core) | 1.3.0   | MIT     | PDF input | PDFium (BSD-3-Clause and Apache-2.0) |
 
 ## `@imgalchemy/cdn`
 

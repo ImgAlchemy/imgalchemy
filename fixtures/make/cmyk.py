@@ -1,4 +1,4 @@
-# Makes two CMYK JPEG fixtures with made-up profiles (ICC v2 lut16 Lab, ICC v4 lutAtoB XYZ).
+# Makes CMYK JPEG and TIFF fixtures with made-up profiles (ICC v2 lut16 Lab, ICC v4 lutAtoB XYZ).
 import struct, io, sys
 from PIL import Image
 OUT = sys.argv[1]
@@ -92,4 +92,5 @@ for name, icc in (('cmyk.jpg', v2()), ('cmyk-v4.jpg', v4()), ('cmyk-no-profile.j
     if icc: args['icc_profile'] = icc
     img.save(f'{OUT}/{name}', **args)
     if icc: open(f'{OUT}/{name}.icc', 'wb').write(icc)
+img.save(f'{OUT}/cmyk.tif', compression='tiff_lzw', icc_profile=v2())
 print('ok')

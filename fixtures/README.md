@@ -12,6 +12,7 @@ grows from left to right, green from top to bottom.
 | `animated.gif`                              | 2 frames of 32×24                                        |
 | `raw-files.ts`                              | Builds small RAW files around a JPEG preview             |
 | `cmyk.jpg`, `cmyk-v4.jpg`                   | Inks in CMYK, with made-up printer profiles (ICC v2, v4) |
+| `cmyk.tif`                                  | The same inks and the v2 profile, in LZW                 |
 | `cmyk-no-profile.jpg`                       | The same inks, without a profile                         |
 
 PNG, WebP, AVIF and SVG inputs are made by the tests themselves.

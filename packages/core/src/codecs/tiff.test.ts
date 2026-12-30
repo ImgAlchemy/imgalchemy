@@ -9,25 +9,27 @@ const fixture = async (name: string) => {
   return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
 };
 
-/** An uncompressed RGB file, one strip for each row (of each plane), from RGB samples. */
+/** An uncompressed file, RGB or CMYK (4 samples a pixel, 5 with opacity), one strip a row. */
 function rgbTiff(
   { width, height, samples }: { width: number; height: number; samples: number[] },
   { bits = 8, planar = false, orientation = 1 } = {},
 ): ArrayBuffer {
-  const rows = planar ? 3 * height : height;
-  const rowBytes = (width * (planar ? 1 : 3) * bits) / 8;
+  const colors = samples.length / (width * height);
+  const rows = planar ? colors * height : height;
+  const rowBytes = (width * (planar ? 1 : colors) * bits) / 8;
   const tags: [id: number, type: 3 | 4, values: number[]][] = [
     [256, 3, [width]],
     [257, 3, [height]],
-    [258, 3, [bits, bits, bits]],
+    [258, 3, Array.from({ length: colors }, () => bits)],
     [259, 3, [1]],
-    [262, 3, [2]],
+    [262, 3, [colors > 3 ? 5 : 2]],
     [273, 4, Array.from({ length: rows }, (_, row) => 1024 + row * rowBytes)],
     [274, 3, [orientation]],
-    [277, 3, [3]],
+    [277, 3, [colors]],
     [278, 3, [1]],
     [279, 4, Array.from({ length: rows }, () => rowBytes)],
     [284, 3, [planar ? 2 : 1]],
+    ...(colors > 4 ? [[338, 3, [2]] as [number, 3, number[]]] : []),
   ];
   const buffer = new ArrayBuffer(1024 + rows * rowBytes);
   const view = new DataView(buffer);
@@ -53,7 +55,7 @@ function rgbTiff(
     }
   });
   samples.forEach((sample, i) => {
-    const at = planar ? (i % 3) * width * height + Math.floor(i / 3) : i;
+    const at = planar ? (i % colors) * width * height + Math.floor(i / colors) : i;
     if (bits === 16) view.setUint16(1024 + at * 2, sample * 257, true);
     else view.setUint8(1024 + at, sample);
   });
@@ -84,6 +86,24 @@ describe('decodeTiff', () => {
     const separate = await decodeTiff(rgbTiff(PICTURE, { bits, planar: true }), 1e8);
     expect(Array.from(together.data.subarray(0, 8))).toEqual([0, 14, 28, 255, 42, 56, 70, 255]);
     expect(separate).toEqual(together);
+  });
+
+  it.each([
+    [8, false],
+    [8, true],
+    [16, false],
+    [16, true],
+  ])('reads CMYK without a profile, in %i bits, separate planes: %s', async (bits, planar) => {
+    // Paper, cyan, black, half magenta under half black, then the same with opacities.
+    const inks = [0, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 255, 0, 128, 0, 128];
+    const colors = [255, 255, 255, 255, 0, 255, 255, 255, 0, 0, 0, 255, 127, 63, 127, 255];
+    const picture = { width: 2, height: 2, samples: inks };
+    const { data } = await decodeTiff(rgbTiff(picture, { bits, planar }), 1e8);
+    expect(Array.from(data)).toEqual(colors);
+
+    const samples = inks.flatMap((ink, i) => (i % 4 === 3 ? [ink, i] : [ink]));
+    const seen = await decodeTiff(rgbTiff({ ...picture, samples }, { bits, planar }), 1e8);
+    expect(Array.from(seen.data)).toEqual(colors.map((v, i) => (i % 4 === 3 ? i : v)));
   });
 
   it('turns the picture as its orientation says', async () => {

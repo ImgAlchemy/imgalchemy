@@ -246,7 +246,7 @@ from another copy of the package. `ERROR_CODES` lists the codes:
 | AVIF                                          | yes      | yes     | 8 bits; 10 bits needs a server. Animations: the first frame |
 | GIF                                           | yes      | yes     | Animations too                                              |
 | BMP, ICO                                      | yes      | yes     |                                                             |
-| TIFF                                          | yes      | server  | Pages: `page`                                               |
+| TIFF                                          | yes      | server  | Pages: `page`. CMYK, except compressed as JPEG              |
 | HEIC, HEIF                                    | plugin   | no      | `@imgalchemy/heic`                                          |
 | PSD                                           | yes      | no      | The flattened image                                         |
 | RAW (CR2, CR3, NEF, ARW, DNG, RAF, ORF, RW2…) | yes      | no      | The camera's JPEG preview                                   |
@@ -255,7 +255,7 @@ from another copy of the package. `ERROR_CODES` lists the codes:
 | JPEG XL                                       | yes      | server  | Animations: the first frame                                 |
 | TGA                                           | server   | server  |                                                             |
 
-Every output is in sRGB: photos in Display P3 or Adobe RGB, and JPEG files in CMYK, are converted.
+Every output is in sRGB: photos in Display P3 or Adobe RGB, and JPEG and TIFF files in CMYK, are converted.
 
 ## Plugins and workers
 

@@ -195,14 +195,14 @@ describe('convert', () => {
     );
   });
 
-  it('brings CMYK JPEG to sRGB with their profile, the same way everywhere', async () => {
+  it('brings CMYK JPEG and TIFF to sRGB with their profile, the same way everywhere', async () => {
     // Inks of fixtures/make/cmyk.py and colors of its model, checked in cmyk.test.ts.
     const spots: Array<[number, number, number[]]> = [
       [0, 0, [246, 246, 246]], // No ink: the paper.
       [63, 0, [59, 213, 62]], // Cyan and yellow.
       [0, 47, [132, 31, 125]], // Magenta and black.
     ];
-    for (const name of ['cmyk.jpg', 'cmyk-v4.jpg']) {
+    for (const name of ['cmyk.jpg', 'cmyk-v4.jpg', 'cmyk.tif']) {
       const { pixels } = await decode(await fixture(name));
       expect([pixels.width, pixels.height]).toEqual([64, 48]);
       for (const [x, y, wanted] of spots) {

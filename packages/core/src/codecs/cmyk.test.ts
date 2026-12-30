@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { displayP3 } from '../../../imgalchemy/test/helpers.ts';
+import type { Pixels } from '../pipeline/pixels.ts';
 import { decodeCmykJpeg, readCmykProfile } from './cmyk.ts';
+import { decodeTiff } from './tiff.ts';
 
 const read = (name: string) => {
   const file = readFileSync(new URL(`../../../../fixtures/${name}`, import.meta.url));
@@ -48,9 +50,8 @@ function expected(inks: number[]): number[] {
 }
 
 /** Mean and largest gap between the decoded colors and the ones wanted. */
-function gaps(name: string, wanted: (inks: number[]) => number[]) {
-  const pixels = decodeCmykJpeg(read(name), 1e8);
-  if (!pixels) throw new Error(`${name} not decoded`);
+function gaps(pixels: Pixels | null, wanted: (inks: number[]) => number[]) {
+  if (!pixels) throw new Error('not decoded');
   expect([pixels.width, pixels.height]).toEqual([W, H]);
   let sum = 0;
   let max = 0;
@@ -71,13 +72,13 @@ function gaps(name: string, wanted: (inks: number[]) => number[]) {
 describe('CMYK JPEG', () => {
   // The JPEG compression alone moves inks a little: hence not exactly 0.
   it('goes through an ICC v2 profile (lut16, Lab)', () => {
-    const { mean, max } = gaps('cmyk.jpg', expected);
+    const { mean, max } = gaps(decodeCmykJpeg(read('cmyk.jpg'), 1e8), expected);
     expect(mean).toBeLessThan(1);
     expect(max).toBeLessThanOrEqual(4);
   });
 
   it('goes through an ICC v4 profile (lutAtoB, XYZ)', () => {
-    const { mean, max } = gaps('cmyk-v4.jpg', expected);
+    const { mean, max } = gaps(decodeCmykJpeg(read('cmyk-v4.jpg'), 1e8), expected);
     expect(mean).toBeLessThan(1);
     expect(max).toBeLessThanOrEqual(4);
   });
@@ -85,7 +86,7 @@ describe('CMYK JPEG', () => {
   it('uses the plain formula of browsers without a profile', () => {
     const plain = ([c = 0, m = 0, y = 0, k = 0]: number[]) =>
       [c, m, y].map((v) => 255 * (1 - v) * (1 - k));
-    const { mean } = gaps('cmyk-no-profile.jpg', plain);
+    const { mean } = gaps(decodeCmykJpeg(read('cmyk-no-profile.jpg'), 1e8), plain);
     expect(mean).toBeLessThan(2);
   });
 
@@ -103,5 +104,24 @@ describe('CMYK JPEG', () => {
   it('gives null for what jpeg-js cannot read', () => {
     expect(decodeCmykJpeg(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]).buffer, 1e8)).toBeNull();
     expect(decodeCmykJpeg(read('sunset.jpg').slice(0, 300), 1e8)).toBeNull();
+  });
+});
+
+describe('CMYK TIFF', () => {
+  it('goes through its profile', async () => {
+    const { mean, max } = gaps(await decodeTiff(read('cmyk.tif'), 1e8), expected);
+    expect(mean).toBeLessThan(1);
+    expect(max).toBeLessThanOrEqual(3);
+  });
+
+  it('refuses inks compressed as JPEG, which would have wrong colors', async () => {
+    const tiff = read('cmyk.tif');
+    const view = new DataView(tiff);
+    const directory = view.getUint32(4, true);
+    for (let i = 0; i < view.getUint16(directory, true); i++) {
+      const at = directory + 2 + i * 12;
+      if (view.getUint16(at, true) === 259) view.setUint16(at + 8, 7, true);
+    }
+    await expect(decodeTiff(tiff, 1e8)).rejects.toMatchObject({ code: 'CORRUPT_FILE' });
   });
 });

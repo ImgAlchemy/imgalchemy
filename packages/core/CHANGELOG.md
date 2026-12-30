@@ -1,5 +1,15 @@
 # @imgalchemy/core
 
+## 1.0.2
+
+### Patch Changes
+
+- f8e6002: TIFF files in CMYK are read in every browser and in Node.js, where only Safari could, and their
+  colors go through their own profile, as for JPEG files. Those compressed as JPEG
+  inside are still read by Safari only.
+- 29c783b: Update ag-psd to 34.2.10 (PSD files) and `@pdfbastion/core` to 1.3.0 (PDF pages).
+- @imgalchemy/formats@1.0.2
+
 ## 1.0.1
 
 ### Patch Changes

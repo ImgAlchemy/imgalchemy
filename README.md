@@ -44,7 +44,7 @@ With **Next.js** and Turbopack, there is nothing to set. Call the library from a
 
 ```html
 <script type="module">
-  import { convert } from 'https://cdn.jsdelivr.net/npm/@imgalchemy/cdn@1.0.1/dist/index.js';
+  import { convert } from 'https://cdn.jsdelivr.net/npm/@imgalchemy/cdn@1.0.2/dist/index.js';
 </script>
 ```
 
@@ -118,9 +118,9 @@ outputName('photo.heic', 'webp'); // 'photo.webp'
 ### Colors
 
 Everything comes out in sRGB. Photos in Display P3 (iPhones and others) or Adobe RGB are converted; colors
-that sRGB can't show become the closest ones. JPEG files made for printing (CMYK) go through their
+that sRGB can't show become the closest ones. JPEG and TIFF files made for printing (CMYK) go through their
 own profile, with the same result in every browser and in Node.js; without a profile, they get the
-plain formula that Chrome and Firefox use. In PSD and TIFF files, profiles made for printers are
+plain formula that Chrome and Firefox use. In PSD files, profiles made for printers are
 ignored.
 
 ### Pixels

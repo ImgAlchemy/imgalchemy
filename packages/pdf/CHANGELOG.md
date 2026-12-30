@@ -1,5 +1,14 @@
 # @imgalchemy/pdf
 
+## 1.0.2
+
+### Patch Changes
+
+- 29c783b: Update ag-psd to 34.2.10 (PSD files) and `@pdfbastion/core` to 1.3.0 (PDF pages).
+- Updated dependencies [f8e6002]
+- Updated dependencies [29c783b]
+  - @imgalchemy/core@1.0.2
+
 ## 1.0.1
 
 ### Patch Changes

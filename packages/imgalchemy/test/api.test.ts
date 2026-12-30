@@ -347,6 +347,41 @@ describe('decode and encode', () => {
   });
 });
 
+describe.skipIf(IN_NODE)('SVG files', () => {
+  // Red on the left half, blue on the right one.
+  const svg = (root: string) =>
+    new Blob([
+      `<svg xmlns="http://www.w3.org/2000/svg" ${root}><rect width="100" height="100" fill="#f00"/><rect x="100" width="100" height="100" fill="#00f"/></svg>`,
+    ]);
+
+  it.each([
+    ['both sides', 'width="200" height="100" viewBox="0 0 200 100"', 200, 100],
+    ['sides in its style', 'style="width:200px;height:100px" viewBox="0 0 200 100"', 1024, 512],
+    ['only a viewBox', 'viewBox="0 0 200 100"', 1024, 512],
+    ['a viewBox with commas', 'viewBox="0,0,200,100"', 1024, 512],
+    ['sides in percents', 'width="100%" height="100%" viewBox="0 0 200 100"', 1024, 512],
+    ['only a width', 'width="400" viewBox="0 0 200 100"', 400, 200],
+    ['only a height', 'height="50" viewBox="0 0 200 100"', 100, 50],
+  ])('are drawn with %s', async (_, root, width, height) => {
+    for (const to of ['png', 'jpg'] as const) {
+      const { pixels } = await decode((await convert(svg(root), to)).blob);
+      expect([pixels.width, pixels.height]).toEqual([width, height]);
+      const at = (x: number) => {
+        const start = (Math.floor(height / 2) * width + Math.floor(width * x)) * 4;
+        return [...pixels.data.subarray(start, start + 4)].map((value) => Math.round(value / 16));
+      };
+      expect(at(0.25)).toEqual([16, 0, 0, 16]);
+      expect(at(0.75)).toEqual([0, 0, 16, 16]);
+    }
+  });
+
+  it('are drawn without any size', async () => {
+    const { pixels } = await decode(svg(''));
+    expect([pixels.width, pixels.height]).toEqual([300, 150]);
+    expect([...pixels.data.subarray(0, 4)]).toEqual([255, 0, 0, 255]);
+  });
+});
+
 describe('errors', () => {
   it('have a code', async () => {
     const jpg = await fixture('sunset.jpg');

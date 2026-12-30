@@ -1,6 +1,6 @@
 {
   "name": "@imgalchemy/heic",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "HEIC and HEIF reading for @imgalchemy/core, in every browser and in Node.js.",
   "license": "MIT",
   "author": "Ibrahim Haouari",

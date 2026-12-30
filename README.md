@@ -44,7 +44,7 @@ With **Next.js** and Turbopack, there is nothing to set. Call the library from a
 
 ```html
 <script type="module">
-  import { convert } from 'https://cdn.jsdelivr.net/npm/@imgalchemy/cdn@1.0.1/dist/index.js';
+  import { convert } from 'https://cdn.jsdelivr.net/npm/@imgalchemy/cdn@1.0.2/dist/index.js';
 </script>
 ```
 

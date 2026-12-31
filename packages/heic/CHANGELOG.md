@@ -1,5 +1,12 @@
 # @imgalchemy/heic
 
+## 1.0.3
+
+### Patch Changes
+
+- Updated dependencies [d676e51]
+  - @imgalchemy/core@1.0.3
+
 ## 1.0.2
 
 ### Patch Changes

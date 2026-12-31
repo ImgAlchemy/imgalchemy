@@ -1,5 +1,14 @@
 # @imgalchemy/core
 
+## 1.0.3
+
+### Patch Changes
+
+- d676e51: SVG files that don't give both their width and their height are no longer converted to an empty
+  picture in Chrome. Those with only a `viewBox` are drawn with a longer side of 1024 pixels, in every
+  browser.
+- @imgalchemy/formats@1.0.3
+
 ## 1.0.2
 
 ### Patch Changes

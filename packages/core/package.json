@@ -79,7 +79,7 @@
   "devDependencies": {
     "@imgalchemy/config": "workspace:*",
     "@types/node": "24.19.5",
-    "ag-psd": "34.2.10",
+    "ag-psd": "34.4.1",
     "gifenc": "1.0.3",
     "utif2": "4.1.0"
   }
